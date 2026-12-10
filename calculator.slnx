@@ -1,6 +1,5 @@
 <Solution>
   <Folder Name="/src/">
-    <Project Path="src/calculator-console/calculator-console.csproj" />
     <Project Path="src/calculator-gui/calculator-gui.csproj" />
     <Project Path="src/calculator/calculator.csproj" />
   </Folder>

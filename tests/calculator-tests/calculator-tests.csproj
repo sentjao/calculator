@@ -21,7 +21,6 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\calculator\calculator.csproj" />
-    <ProjectReference Include="..\..\src\calculator-console\calculator-console.csproj" />
   </ItemGroup>
 
 </Project>

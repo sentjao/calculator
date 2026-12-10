@@ -1,0 +1,106 @@
+# Development Plan
+
+## Goal
+A calculator that evaluates arithmetic expressions with the four basic operations
+(add, subtract, multiply, divide), operator precedence and parentheses, with tests,
+built with an AI assistant (Claude Code). A shared library with a WPF desktop client.
+
+## How we work
+- **Developer:** sets direction, makes the decisions, reviews every step.
+- **AI (Claude Code):** writes the code and tests, builds, runs the tests, reports results.
+- Work goes in small steps: prompt → code and tests → build and test run → review →
+  fixes if needed → commit and push.
+- A step is done when the build has 0 warnings, all tests pass, the developer has
+  reviewed it, and it's pushed to `main` (one commit per step, no branches).
+- Every exchange is recorded word for word in `transcript.md`, committed with each step.
+
+## Structure
+| Project | Output | Target | Purpose |
+|---|---|---|---|
+| `calculator` | `calculator.dll` | `net10.0` | Tokenizer, parser, evaluation, result formatting |
+| `calculator-gui` | `calculator-gui.exe` | `net10.0-windows` | WPF client |
+| `calculator-tests` | `calculator-tests.dll` | `net10.0` | Tests for the library |
+| `calculator-gui-tests` | `calculator-gui-tests.dll` | `net10.0-windows` | Tests for the GUI ViewModel |
+
+## Algorithm: recursive descent
+The library evaluates an expression string in two stages.
+
+1. **Tokenizer:** cuts the string into tokens: numbers, `+ - * /`, `(`, `)` and an end marker.
+2. **Parser:** one function per grammar rule. Each function consumes tokens and returns a
+   `decimal`, so the expression is evaluated while it's parsed.
+
+```
+expression = term { ("+" | "-") term }
+term       = unary { ("*" | "/") unary }
+unary      = ("+" | "-") unary | primary
+primary    = number | "(" expression ")"
+```
+
+- **Precedence** comes from the layering: each rule takes its operands from the rule below,
+  so `*` and `/` are done before `+` and `-`. Parentheses restart at `expression`.
+- **Left-to-right associativity** comes from the loops: `8-3-2` is `3`, `8/4/2` is `1`.
+- **Unary signs** are allowed at the start, after an operator and before a group:
+  `+9-5`, `5*-3`, `2--3`, `-(2+3)`.
+- After `expression` returns, the next token must be the end marker; anything left over
+  is an error.
+
+Shunting-yard was considered and not chosen: unary signs need special handling and precise
+error messages are harder. Ready-made evaluators (`DataTable.Compute`, expression libraries)
+are ruled out, since building the parser is the point of the task.
+
+## Rules and errors
+- **Numbers:** digits with at most one decimal point; `.2` and `5.` are valid, `1.2.3`
+  is an error. The decimal point is always `.`, independent of the Windows language
+  settings. No exponents.
+- **Characters:** only digits, `.`, `+ - * /`, `(` and `)`. Anything else, including a
+  space, is an error (input comes only from the GUI buttons).
+- **Syntax errors** (dangling operator, missing number, unbalanced parentheses, leftover
+  input, invalid number) throw `ExpressionSyntaxException` with the position of the problem.
+- **Division by zero** throws `DivideByZeroException`, including when the divisor is the
+  result of a group: `5/(2-2)`.
+- **Overflow** throws `OverflowException`, both for a result too large for `decimal` and
+  for a number too long to read.
+- **Number type:** `decimal`, so `0.1 + 0.2` is exactly `0.3`.
+- **Precision:** results are rounded to a configurable number of decimal places, 0 to 20,
+  set from the GUI (default 10). Rounding is half away from zero (`0.125` → `0.13` at 2
+  places), not .NET's default banker's rounding. Trailing zeros are dropped (`2.30` → `2.3`).
+  Rounding and formatting live in the library, so they're tested there.
+
+## GUI
+- MVVM. The ViewModel uses no WPF types, so tests run without a window. No UI automation
+  tests.
+- Buttons append to an expression shown in the display: digits, `.`, `+ - * /`, `(`, `)`.
+  Also `=` (evaluate), `C` (clear), `⌫` (delete last character) and a precision setting.
+- Errors are shown as a message in the display; the app never crashes on bad input.
+
+## Names
+Namespaces `Calculator.Core`, `Calculator.Gui`, `Calculator.Tests`, `Calculator.Gui.Tests`.
+No class is named `Calculator`, to avoid clashing with the namespace.
+
+## Platform
+.NET 10. The library and its tests run anywhere .NET does; the WPF app and its tests run on
+Windows only.
+
+## Steps
+0. **Setup (done):** solution, template projects, public GitHub repo.
+1. **Core library:** tokenizer, parser, rounding and formatting. Remove the template
+   placeholder files and set the namespaces. Tests by area: numbers, precedence,
+   associativity, unary signs, parentheses, syntax errors, division by zero, overflow,
+   precision and rounding.
+2. **WPF app:** `CalculatorViewModel` and a button-grid window bound to it.
+   Tests: ViewModel behavior.
+3. **README:** what was built; how to build, run and test; how AI was used.
+4. **Package:** framework-dependent `dotnet publish` into `dist/`; build the ZIP and check
+   it's under 5MB.
+
+## Changes during planning
+- **Console client dropped.** A console app takes free text and would have to cope with any
+  kind of malformed input. The GUI controls which characters can be entered.
+- **"One operation at a time" replaced by full expression parsing** with precedence and
+  parentheses, since evaluating real expressions is the point of the assignment.
+
+## Deliverables (one ZIP, ≤ 5MB)
+- Source code and tests
+- Binaries, including the test DLLs
+- `README.md`, `PLAN.md`, `transcript.md`
+- Questionnaire PDF (filled in by the developer)

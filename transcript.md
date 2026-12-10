@@ -10,6 +10,7 @@ This is a chronological record of the full working session with the AI assistant
   name and main inputs. Their raw output is summarized in one line instead of pasted in
   full (for example, the page read in exchange 2 returned the entire exam page in Hebrew).
 - The assistant's internal reasoning is not shown, only what it said and did.
+- Calls that only update the task list shown in the Claude app are not listed.
 
 **Model:** Exchanges 1–5 mostly ran on Claude Opus 4.8. The model changed to Claude
 Opus 5.5 (`claude-opus-5-5`) near the end of exchange 5, and the user set it with the
@@ -364,3 +365,385 @@ This is now exchange 9 in [transcript.md](transcript.md). I also fixed the same 
 Should I set up a git repository for the project before we start writing code?
 
 `[Note added during exchange 10: the reply above was reworded in the chat after it was first written to this file, so the file copy didn't match what the user saw. It has been replaced with the exact reply shown to the user.]`
+
+---
+
+# Exchange 10
+
+### User
+> Let's add a public repo in sentjao: calculator
+
+### Assistant
+`[Tool: Read transcript.md from line 380 → file has only 369 lines; Read transcript.md from line 340 → showed the end of exchange 9]`
+
+`[Tool: Edit transcript.md → replaced the exchange 9 reply with the exact text shown to the user, and added a note]`
+
+`[Tool: PowerShell "git --version; gh --version; gh auth status" → git 2.53.0, gh 2.106.0, logged in to github.com as sentjao]`
+
+`[Tool: PowerShell "gh repo view sentjao/calculator" → repository not found, so the name is free]`
+
+`[Tool: PowerShell "git init -b main; dotnet new gitignore; git add -A; git status --short" → repo initialized, .NET .gitignore created, 17 files staged (bin and obj excluded)]`
+
+`[Tool: PowerShell "git config user.name; git config user.email" → placeholder values "Your Name" and you@example.com]`
+
+I said: The global git author is a placeholder ("Your Name"). I'll set a repo-local author from your GitHub account, using GitHub's private noreply email so no real address goes into the public history.
+
+`[Tool: PowerShell "gh api user" → login sentjao, id 62882572, no display name set]`
+
+`[Tool: PowerShell, set repo-local user.name "sentjao" and user.email "62882572+sentjao@users.noreply.github.com", then "git commit -q -F - <message>" → FAILED: "pathspec ... did not match any file(s)", because -F - reads the message from stdin but it was passed as an argument]`
+
+I said: The commit failed because of how I passed the message (`-F -` expects stdin). Retrying with `-m`:
+
+`[Tool: PowerShell "git commit -m <message>" → commit 76ad01e "Create solution with five template projects", author sentjao <62882572+sentjao@users.noreply.github.com>, with a Co-Authored-By line for Claude]`
+
+`[Tool: PowerShell "gh repo create sentjao/calculator --public --source . --remote origin --push --description ..." → created https://github.com/sentjao/calculator and pushed main]`
+
+`[Tool: PowerShell "gh repo view ...; git status --short --branch" → visibility PUBLIC, default branch main; local main in sync with origin/main]`
+
+`[Tool: Edit transcript.md → added a line to the header about task-list calls, and appended exchange 10]`
+
+The public repo is up: https://github.com/sentjao/calculator
+
+It has one commit on `main` with the solution, the five projects, a standard .NET `.gitignore` (so `bin` and `obj` stay out), and the transcript up to exchange 9.
+
+**Commit author:** your global git settings had a placeholder name and email ("Your Name", you@example.com). For this repo only, I set the author to `sentjao` with GitHub's private noreply email (`62882572+sentjao@users.noreply.github.com`), so no real address is in the public history. Your global settings are unchanged. The commit also lists me as co-author.
+
+**Two small slips, both fixed and logged in the transcript:**
+- My first commit attempt failed because I passed the message the wrong way. The retry worked.
+- The transcript copy of my exchange 9 reply didn't match what you saw, because I reworded the reply after writing it to the file. The file now has the exact text, with a note. From now on I'll finish each reply before writing it to the transcript.
+
+**The transcript on GitHub is one step behind.** This exchange (10) is in the local file but not committed yet, since committing it would need yet another entry about that commit. I'll commit transcript updates together with the next code change.
+
+Should I start on the calculator library and its tests?
+
+---
+
+# Exchange 11
+
+### User
+> Wait, let's discuss how are we going to develop it and write a concise plan, an MD file. The plan will be a part of the ZIP.
+
+### Assistant
+`[Tool: Write PLAN.md → created the development plan draft: goal, how we work, structure, key decisions, steps 0–5, deliverables]`
+
+`[Tool: Edit transcript.md → appended exchange 11]`
+
+I drafted the plan in [PLAN.md](PLAN.md). It's about one page:
+
+- **How we work:** you make the decisions, I write the code and tests, then build and run them. Each step ends with your review, a commit and a push, and the transcript goes in with it.
+- **Structure and key decisions:** the five projects, plus what we agreed on earlier (`decimal`, division-by-zero handling, one operation at a time, MVVM without UI automation tests).
+- **Steps:** setup (done), then core library, console app, WPF app, README, and packaging the ZIP.
+- **Deliverables:** what goes in the ZIP.
+
+A few things in it are new, so please check them:
+- **Namespaces:** `Calculator.Core`, `Calculator.ConsoleApp`, `Calculator.Gui`. I avoided `Calculator.Console`, because code inside it that calls `Console.WriteLine` would find our namespace instead of `System.Console`. For a similar reason the class is `BasicCalculator`, not `Calculator`.
+- **GUI chaining:** works left to right like a basic hand calculator, so `2 + 3 × 4 =` gives `20`, not `14`.
+- **Overflow:** results too large for `decimal` throw `OverflowException`, and the clients show it as an error, the same way as division by zero.
+- **Git:** one commit per step, straight to `main`, with no branches or pull requests. That keeps it simple for a solo assignment.
+
+The plan isn't committed yet, in case you want changes. This exchange is in the transcript as exchange 11.
+
+Anything to change in the plan, or should I commit it and start on step 1?
+
+---
+
+# Exchange 12
+
+### User
+> I have a second thought. If we have a console based calculator we need to take into account that the input may contain all kinds of thrash. Let's remove the console client.
+
+### Assistant
+`[Tool: PowerShell "dotnet remove tests/calculator-tests reference ...calculator-console.csproj; dotnet sln calculator.slnx remove ...calculator-console.csproj; list the project's files" → reference removed, project removed from the solution; the folder held only calculator-console.csproj, Program.cs (template code), and bin/obj]`
+
+I said: The folder holds only the template's `Program.cs`, the project file, and build output, and they're all in git history. Deleting it:
+
+`[Tool: PowerShell "Remove-Item -Recurse -Force src/calculator-console; git status --short" → folder deleted; changes: calculator.slnx and calculator-tests.csproj modified, console files deleted, transcript.md modified, PLAN.md new]`
+
+I said: Now updating the plan.
+
+`[Tool: Write PLAN.md → removed the console client from the goal, structure, names and steps (renumbered 0–4); added a "No console client" decision explaining why it was dropped]`
+
+`[Tool: PowerShell "dotnet build calculator.slnx; dotnet test calculator.slnx --no-build" → build succeeded, 0 warnings, 0 errors; calculator-tests 1 passed, calculator-gui-tests 1 passed]`
+
+`[Tool: Edit transcript.md → appended exchange 12]`
+
+Done. The console client is gone, and I think it's a sensible call. Free-text input is where most of the risk in an app like this sits, and a button-only GUI simply can't receive a malformed expression.
+
+**What changed:**
+- **Console project removed** from the solution and deleted from disk. It held only the template's "Hello, World!" code, and it's still in the first commit on GitHub if we ever want it back.
+- **`calculator-tests` no longer references it**, so it now tests just the library.
+- **[PLAN.md](PLAN.md) updated:** the console is gone from the goal, structure, names and steps (now 0–4), and a new first decision records why we dropped it. A reviewer will see the change of mind and the reasoning, which is a good thing to show.
+
+**Checked:** the build still passes with 0 warnings and 0 errors, and both template tests pass.
+
+**One trade-off to be aware of:** the only client is now WPF, so the app itself runs only on Windows. A reviewer on a Mac or Linux could still build the library and run its tests, but not open the calculator. The plan says so under Platform.
+
+**A small note for step 2:** if we add keyboard shortcuts to the GUI (typing `5` or `+`), each key would trigger the same command as its button. That keeps the no-free-text guarantee.
+
+Nothing is committed yet: the plan and this change are waiting together. This exchange is in the transcript as exchange 12.
+
+Should I commit the plan and this change, then start on step 1?
+
+---
+
+# Exchange 13
+
+### User
+> There are several possible approaches, several standard algorithms. I think we need something based on string parsing, what do you think? We must take into account:
+>
+> 1. Precedence of operators
+> 2. Division by zero
+> 3. Overflows
+> 4. We must allow legal expressions, like "+9-5" or "4+.2"
+>
+> Am I missing something?
+
+### Assistant
+`[Tool: Edit transcript.md → appended exchange 13]`
+
+Yes, I agree: with operator precedence you need a real parser, and parsing the whole expression string is the standard way to do it. It's a bigger change than it might look, so here's how I see it.
+
+**Which algorithm.** There are three usual choices:
+- **Shunting-yard** (Dijkstra): converts the expression to postfix (RPN), then evaluates it with a stack. It's the classic, but unary signs like `+9` need special handling, and precise error messages are harder.
+- **Recursive descent:** one small function per precedence level, following a grammar. Precedence, unary signs and parentheses fall out of the structure, and each rule is easy to test and explain.
+- **Pratt parsing** (precedence climbing): elegant when there are many operators, but more machinery than four operators need.
+
+I'd go with **recursive descent**. It's the easiest to read and review, and the whole grammar fits in four lines:
+
+```
+expression = term { ("+" | "-") term }
+term       = unary { ("*" | "/") unary }
+unary      = ("+" | "-") unary | primary
+primary    = number | "(" expression ")"
+```
+
+I'd also rule out shortcuts like `DataTable.Compute` or a ready-made expression library. They would skip the part the reviewers want to see us build.
+
+**What you might be missing:**
+1. **Parentheses.** You didn't list them, but once there's precedence, people expect `(2+3)*4` to work. They cost one line in the grammar, so I'd include them.
+2. **Associativity.** Operators of equal precedence go left to right: `8-3-2` is `3`, not `7`, and `8/4/2` is `1`. It's a common bug, so it needs its own tests.
+3. **Unary signs in the middle**, not only at the start: `5*-3`, `2--3` (which is `5`) and `-(2+3)`. The grammar above allows them.
+4. **Number formats.** `.2` and `5.` are valid; `1.2.3` is not. The decimal point should always be `.`, whatever the Windows language settings are, so parsing must not depend on the system culture. No exponents like `1e5`.
+5. **Malformed input.** Even with only buttons, the user can press `=` after `5+`. The parser must reject an empty string, a dangling operator (`5+`, `*5`), two operators that can't go together (`2*/3`), two numbers in a row (`5 5`), unbalanced parentheses and unknown characters, with a clear message saying where the problem is. So the "trash input" concern partly comes back, but only as structure errors, since the buttons still control which characters can appear.
+6. **Division by zero at runtime**, not only `5/0` but also `5/(2-2)` and `0/0`.
+7. **Overflow in two places:** a result that's too large (`decimal` throws `OverflowException` by itself), and a number too long to even read, like a 30-digit literal.
+8. **Precision.** `decimal` keeps 28–29 significant digits, so `1/3*3` gives `0.9999999999999999999999999999`, not `1`. I'd round the result for display, for example to 20 decimal places, and drop trailing zeros, so `1.10+1.20` shows `2.3` and not `2.30`.
+9. **Spaces.** I'd ignore them, so `2 + 3` works.
+
+**What it changes in the plan.** The "one operation at a time" and "left-to-right chaining" decisions go away. The library gets a tokenizer and a recursive-descent parser, so step 1 becomes the main piece of work, with many more tests. The GUI gets simpler: buttons append to an expression shown in the display, and `=` hands it to the library.
+
+I haven't changed anything yet. This exchange is in the transcript as exchange 13.
+
+Should I update PLAN.md with recursive descent and the nine points above?
+
+---
+
+# Exchange 14
+
+### User
+> The braces are not listed because they are self evident and are included into the precedence of the operators rubric.
+> Associativity - yes, we must count left to right.
+> Yes, unitary grammar is according to the rules
+> Yes, we need to validate the situation of more than one decimal dot in a number and throw in such case
+> Yes, of course parsing involves validation
+> Yes, division by zero means also division by zero which is the result of the group.
+> Overflows - agree
+> Precision: we may have the precision configurable, we can set it from the UI, but I agree that this should not be more than 20 decimal places.
+> Spaces can be ignored because we only have buttons of the calculator.
+>
+> I think "one operation at a time" is not the goal of the assignment.
+>
+> Now, can you please explain in details the algorithm:
+>
+> ```
+> expression = term { ("+" | "-") term }
+> term       = unary { ("*" | "/") unary }
+> unary      = ("+" | "-") unary | primary
+> primary    = number | "(" expression ")"
+> ```
+>
+> I think I understand more or less but still. I just saw it before I believe but please remind me.
+>
+> Primary is a single number or a group in braces.
+> unary is recursive if there is + or - and if it is primary (number or parenthesized group) it adds the result of recursion to the primary and exits.
+> term is unary * next unary or divide to next unary
+> expression is term + or - next term
+>
+> Something like this?
+
+### Assistant
+`[Tool: Edit transcript.md → appended exchange 14]`
+
+Noted all your answers, including configurable precision (up to 20 decimal places, set from the UI), and that spaces don't need handling since input comes only from buttons. I'll put them into the plan.
+
+Your summary is close. `primary`, `term` and `expression` are right, with one detail: `term` and `expression` repeat, so `term` handles `2*3/4*5`, not just two operands. The one correction is `unary`: it doesn't add anything. It reads a sign, gets the value after it, and applies the sign to that value. The recursion only exists so that several signs in a row work, like `--5`.
+
+Here it is in full.
+
+## 1. Reading the notation
+
+The grammar is written in EBNF:
+- `name = ...` defines a rule.
+- `|` means "or".
+- `{ ... }` means "repeat zero or more times".
+- `"+"` is a literal token.
+
+## 2. Two stages
+
+**Tokenizer.** First, the string is cut into tokens: numbers, the four operators, parentheses and an end marker. `4+.2` becomes `[4] [+] [0.2] [END]`. Number problems are caught here: `1.2.3`, a number too big for `decimal`, or a character that isn't allowed.
+
+**Parser.** Each grammar rule becomes one function. All the functions share a position in the token list. A function looks at the current token, consumes the tokens it needs, and returns a `decimal`. So we evaluate while parsing, with no separate tree. That's enough for a calculator.
+
+## 3. The four rules, from the bottom up
+
+**`primary = number | "(" expression ")"`**
+- Number: consume it and return its value.
+- `(`: consume it, call `expression` to evaluate everything inside, then require `)`. If it's missing, that's an error.
+- Anything else is an error: "expected a number or `(`".
+
+**`unary = ("+" | "-") unary | primary`**
+- If the token is `+` or `-`: consume it, call `unary` again for what follows, then return that value as is (for `+`) or negated (for `-`).
+- Otherwise: return `primary()`.
+
+**`term = unary { ("*" | "/") unary }`**
+- Get the first value from `unary`.
+- While the next token is `*` or `/`: consume it, get the next value from `unary`, and combine it with the running result. For `/`, check the divisor first and throw if it's zero.
+- Return the running result.
+
+**`expression = term { ("+" | "-") term }`**
+- Same as `term`, but with `+` and `-`, and its operands come from `term`.
+
+In code, roughly:
+
+```csharp
+decimal Expression() {
+    decimal value = Term();
+    while (Current is Plus or Minus) {
+        var op = Take();
+        decimal right = Term();
+        value = op is Plus ? value + right : value - right;
+    }
+    return value;
+}
+
+decimal Term() {
+    decimal value = Unary();
+    while (Current is Times or Divide) {
+        var op = Take();
+        decimal right = Unary();
+        if (op is Divide && right == 0) throw new DivideByZeroException();
+        value = op is Times ? value * right : value / right;
+    }
+    return value;
+}
+
+decimal Unary() {
+    if (Current is Plus or Minus) {
+        var sign = Take();
+        decimal value = Unary();
+        return sign is Minus ? -value : value;
+    }
+    return Primary();
+}
+
+decimal Primary() {
+    if (Current is Number) return Take().Value;
+    if (Current is LeftParen) {
+        Take();
+        decimal value = Expression();
+        Expect(RightParen);   // throws if it's missing
+        return value;
+    }
+    throw SyntaxError("expected a number or '('");
+}
+```
+
+## 4. Why precedence works
+
+The rules are layered from the weakest operators to the strongest: `expression` (`+ -`) → `term` (`* /`) → `unary` (signs) → `primary` (numbers and groups). Each rule gets its operands from the rule below it. So when `expression` sees a `+`, the `term` on each side has already done all its `*` and `/`. In `2+3*4`, the first `term` returns `2`, the second returns `3*4 = 12`, and only then does `expression` add them.
+
+Parentheses override this because `primary` goes back to the top and calls `expression`. A whole group comes back as a single value, just like a number.
+
+## 5. Why the loop gives left-to-right
+
+`8-3-2`: `expression` gets `8`, sees `-`, gets `3`, so the result is `5`. It sees `-` again, gets `2`, so the result is `3`. Correct.
+
+The common bug is writing it as recursion instead of a loop: `expression = term "-" expression`. That reads `8-3-2` as `8-(3-2)` and gives `7`. The loop is what makes it left-associative.
+
+## 6. A full trace: `+9-2*(3-.5)`
+
+Tokens: `+` `9` `-` `2` `*` `(` `3` `-` `.5` `)` `END`
+
+```
+expression
+├─ term
+│  └─ unary: sees "+", consumes it
+│     └─ unary → primary: 9          → +9 = 9
+│  (next is "-", not * or /, so term returns 9)
+├─ sees "-", consumes it
+├─ term
+│  ├─ unary → primary: 2
+│  ├─ sees "*", consumes it
+│  ├─ unary → primary: sees "(", consumes it
+│  │  └─ expression
+│  │     ├─ term → 3
+│  │     ├─ sees "-", consumes it
+│  │     ├─ term → 0.5
+│  │     └─ next is ")", returns 3 - 0.5 = 2.5
+│  │  primary consumes ")", returns 2.5
+│  └─ 2 * 2.5 = 5; next is END, so term returns 5
+└─ 9 - 5 = 4; next is END, so expression returns 4
+```
+
+Result: `4`.
+
+## 7. Where each error is caught
+
+| Input | Caught by | Why |
+|---|---|---|
+| `1.2.3`, unknown character | tokenizer | not a valid token |
+| `99999999999999999999999999999999` | tokenizer | too big for `decimal`: overflow |
+| `5+`, `*5`, `2*/3` | `primary` | expected a number or `(` |
+| `(2+3` | `primary` | missing `)` |
+| `5/(2-2)` | `term` | divisor is zero, checked after the group is evaluated |
+| `(2+3))`, `5 5` | top level | after `expression` returns, the next token must be `END` |
+| a result too large | arithmetic | `decimal` throws `OverflowException` |
+
+That last top-level check matters. Without it, `2)` would quietly return `2` and ignore the rest.
+
+This exchange is in the transcript as exchange 14.
+
+Should I update PLAN.md with the parser design and your decisions?
+
+---
+
+# Exchange 15
+
+### User
+> Yes, update plan
+
+### Assistant
+`[Tool: Write PLAN.md → rewrote the plan: new Algorithm (recursive descent), Rules and errors, GUI, Names, Platform and "Changes during planning" sections; steps updated, step 1 is now the parser]`
+
+`[Tool: Edit PLAN.md → fixed a typo: "Numbers type" → "Number type"]`
+
+`[Tool: Edit transcript.md → appended exchange 15]`
+
+I updated [PLAN.md](PLAN.md). The main changes:
+
+- **New "Algorithm" section:** recursive descent, the four-line grammar, how precedence, left-to-right order and unary signs come out of it, and why we didn't pick shunting-yard or a ready-made evaluator.
+- **New "Rules and errors" section** with your decisions: number formats, the error for more than one decimal point, syntax errors with positions, division by zero including groups, and overflow.
+- **"GUI" section:** buttons build an expression, `=` evaluates it, and errors show in the display.
+- **"Changes during planning" section:** records both changes of mind (no console client, and full expressions instead of one operation at a time), with the reasons.
+- **Step 1** is now the parser, with tests grouped by area.
+
+A few details in it are my additions, so please check them:
+- **Spaces are errors.** You said spaces don't matter because input comes from buttons, so I wrote that the parser rejects them like any other unknown character, rather than skipping them. Either works; rejecting keeps the rules strict.
+- **Default precision is 10** decimal places, within your 0–20 range.
+- **Rounding is half away from zero,** so `0.125` becomes `0.13` at 2 places. .NET rounds to even by default (`0.125` → `0.12`), which would look wrong to a calculator user.
+- **Rounding lives in the library**, and the GUI only passes in the precision setting, so it's covered by the library tests.
+- **The GUI has a `⌫` button** (delete last character) besides `C`.
+
+It's still not committed. This exchange is in the transcript as exchange 15.
+
+Should I commit the plan and start step 1, the parser?
