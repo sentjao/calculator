@@ -1,9 +1,8 @@
-﻿<Application x:Class="calculator_gui.App"
+<Application x:Class="Calculator.Gui.App"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             xmlns:local="clr-namespace:calculator_gui"
-             StartupUri="MainWindow.xaml">
-    <Application.Resources>
-         
-    </Application.Resources>
+             ThemeMode="System">
+    <!-- ThemeMode: WPF's Windows 11 (Fluent) look, light or dark as Windows is set. It is still
+         experimental in .NET 10 (diagnostic WPF0001, suppressed in calculator-gui.csproj).
+         No StartupUri: OnStartup sets up logging first, then creates the window. -->
 </Application>

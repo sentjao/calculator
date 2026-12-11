@@ -1,16 +1,31 @@
-﻿<Project Sdk="Microsoft.NET.Sdk">
+<Project Sdk="Microsoft.NET.Sdk">
 
   <ItemGroup>
     <ProjectReference Include="..\calculator\calculator.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <!-- Lets the tests check the ViewModel's internal marker constant. -->
+    <InternalsVisibleTo Include="calculator-gui-tests" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
+    <PackageReference Include="Serilog.Extensions.Logging" Version="10.0.0" />
+    <PackageReference Include="Serilog.Sinks.File" Version="8.0.0" />
+  </ItemGroup>
+
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
     <TargetFramework>net10.0-windows</TargetFramework>
-    <RootNamespace>calculator_gui</RootNamespace>
+    <RootNamespace>Calculator.Gui</RootNamespace>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <UseWPF>true</UseWPF>
+    <!-- WPF0001: Application.ThemeMode (the Windows 11 Fluent theme, set in App.xaml) is still
+         marked experimental in .NET 10. We use it knowingly (exchange 61, review comment 14);
+         the IDE reports it as an error otherwise. -->
+    <NoWarn>$(NoWarn);WPF0001</NoWarn>
   </PropertyGroup>
 
 </Project>

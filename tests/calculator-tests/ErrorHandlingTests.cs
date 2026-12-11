@@ -1,19 +1,40 @@
 using Calculator.Core;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
 
 namespace Calculator.Tests;
+
+/// <summary>
+/// <see cref="CalculatorLogging.LoggerFactory"/> is global, so the tests that set it run in
+/// this collection, never at the same time as any other test.
+/// </summary>
+[CollectionDefinition(Name, DisableParallelization = true)]
+public sealed class LoggingCollection
+{
+    public const string Name = "Logging";
+}
 
 /// <summary>
 /// The client gets only a <see cref="ClientException"/>; the original exception, with its
 /// inner exception, goes to the log.
 /// </summary>
-public class ErrorHandlingTests
+[Collection(LoggingCollection.Name)]
+public sealed class ErrorHandlingTests : IDisposable
 {
     private readonly FakeLogger _logger = new();
+    private readonly TestLoggerFactory _loggerFactory;
 
-    private ExpressionEvaluator Evaluator(string expression) => new(expression, _logger);
+    public ErrorHandlingTests()
+    {
+        _loggerFactory = new TestLoggerFactory(_logger);
+        CalculatorLogging.LoggerFactory = _loggerFactory;
+    }
 
-    private ClientException Fails(string expression) =>
+    public void Dispose() => CalculatorLogging.LoggerFactory = NullLoggerFactory.Instance;
+
+    private static ExpressionEvaluator Evaluator(string expression) => new(expression);
+
+    private static ClientException Fails(string expression) =>
         Assert.Throws<ClientException>(() => Evaluator(expression).Evaluate());
 
     [Fact]
@@ -104,9 +125,17 @@ public class ErrorHandlingTests
     }
 
     [Fact]
-    public void The_logger_is_required()
+    public void The_log_category_is_the_evaluator_class()
     {
-        Assert.Throws<ArgumentNullException>(() => new ExpressionEvaluator("1", null!));
+        Fails("2+*3");
+        Assert.Equal("Calculator.Core.ExpressionEvaluator", Assert.Single(_loggerFactory.Categories));
+    }
+
+    [Fact]
+    public void The_logger_factory_cannot_be_null()
+    {
+        Assert.Throws<ArgumentNullException>(() => CalculatorLogging.LoggerFactory = null!);
+        Assert.Same(_loggerFactory, CalculatorLogging.LoggerFactory);
     }
 
     [Fact]
@@ -129,11 +158,19 @@ public class ErrorHandlingTests
     [Fact]
     public void A_logger_that_throws_does_not_replace_the_client_exception()
     {
-        var ex = Assert.Throws<ClientException>(() => new ExpressionEvaluator("1+", new ThrowingLogger()).Evaluate());
-        Assert.Equal("Expected a number or '(' at the end of the expression.", ex.Message);
+        CalculatorLogging.LoggerFactory = new TestLoggerFactory(new ThrowingLogger());
 
-        var unexpected = Assert.Throws<ClientException>(() => new ExpressionEvaluator(null!, new ThrowingLogger()).Evaluate());
-        Assert.Equal("An unexpected error occurred.", unexpected.Message);
+        Assert.Equal("Expected a number or '(' at the end of the expression.", Fails("1+").Message);
+        Assert.Equal("An unexpected error occurred.", Fails(null!).Message);
+    }
+
+    [Fact]
+    public void A_logger_factory_that_throws_does_not_replace_the_client_exception()
+    {
+        CalculatorLogging.LoggerFactory = new ThrowingLoggerFactory();
+
+        Assert.Equal("Expected a number or '(' at the end of the expression.", Fails("1+").Message);
+        Assert.Equal("An unexpected error occurred.", Fails(null!).Message);
     }
 
     [Fact]

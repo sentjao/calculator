@@ -42,7 +42,7 @@ public class TokenizerTests
     [Fact]
     public void An_empty_string_gives_only_the_end_token()
     {
-        Assert.Equal([new Token(TokenKind.End, 0)], Tokenizer.Tokenize(""));
+        Assert.Equal([new Token(TokenKind.End, 0)], Tokenizer.Tokenize(string.Empty));
     }
 
     [Fact]

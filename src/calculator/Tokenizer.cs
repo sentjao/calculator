@@ -17,7 +17,8 @@ internal static class Tokenizer
             var c = expression[i];
 
             // Digits and points are collected; the number is read when it ends.
-            if (char.IsAsciiDigit(c) || c == '.')
+            if (char.IsAsciiDigit(c) ||
+                c == '.')
             {
                 number.Append(c);
                 continue;

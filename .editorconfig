@@ -6,3 +6,7 @@ csharp_style_var_for_built_in_types = true:warning
 csharp_style_var_when_type_is_apparent = true:warning
 csharp_style_var_elsewhere = true:warning
 dotnet_diagnostic.IDE0007.severity = warning
+
+# Rider: keep the base class in the code part of a partial class (MainWindow : Window,
+# App : Application), even though the part generated from the XAML names it too (review comment 17).
+resharper_redundant_extends_list_entry_highlighting = none

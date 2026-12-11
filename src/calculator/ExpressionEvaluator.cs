@@ -14,10 +14,11 @@ namespace Calculator.Core;
 /// </code>
 /// </summary>
 /// <remarks>
-/// One instance evaluates one expression: <c>new ExpressionEvaluator(expression, logger).Evaluate()</c>.
+/// One instance evaluates one expression: <c>new ExpressionEvaluator(expression).Evaluate()</c>.
 /// The result is computed on the first call to <see cref="Evaluate"/> and cached; later calls
 /// return the same value, or throw the same <see cref="ClientException"/>, without parsing
 /// or logging again. The class is thread-safe: only one thread ever runs the parser.
+/// Failures are logged through <see cref="CalculatorLogging"/>.
 /// </remarks>
 public sealed class ExpressionEvaluator
 {
@@ -31,7 +32,6 @@ public sealed class ExpressionEvaluator
     internal const int MaxNesting = 100;
 
     private readonly string _expression;
-    private readonly ILogger<ExpressionEvaluator> _logger;
     private readonly Lazy<decimal> _result;
 
     // State of the parse; used only inside Compute, which runs once.
@@ -42,13 +42,9 @@ public sealed class ExpressionEvaluator
     // A regular constructor, not a primary one: it binds the Lazy to the instance method
     // Compute, which a field initializer can't do.
     /// <param name="expression">The expression to evaluate. Checked by <see cref="Evaluate"/>, not here.</param>
-    /// <param name="logger">Receives the original exception when an evaluation fails.</param>
-    /// <exception cref="ArgumentNullException"><paramref name="logger"/> is null.</exception>
-    public ExpressionEvaluator(string expression, ILogger<ExpressionEvaluator> logger)
+    public ExpressionEvaluator(string expression)
     {
-        ArgumentNullException.ThrowIfNull(logger);
         _expression = expression;
-        _logger = logger;
 
         // Default mode (ExecutionAndPublication): Compute runs once, on one thread, and its
         // result or its exception is cached for every later call.
@@ -104,16 +100,20 @@ public sealed class ExpressionEvaluator
         }
     }
 
+    // Fetched when used, not stored: see CalculatorLogging.
+    private static ILogger Logger => CalculatorLogging.LoggerFactory.CreateLogger<ExpressionEvaluator>();
+
     /// <summary>
-    /// Logs the original exception with the expression. A failing logger (a locked or full log
-    /// file) must not replace the <see cref="ClientException"/>, so its exceptions are ignored.
+    /// Logs the original exception with the expression. A failing logger or factory (a locked
+    /// or full log file) must not replace the <see cref="ClientException"/>, so their
+    /// exceptions are ignored.
     /// </summary>
     private void Log(LogLevel level, Exception exception, string message)
     {
         try
         {
 #pragma warning disable CA2254 // The template is one of the two constant strings above.
-            _logger.Log(level, exception, message, _expression);
+            Logger.Log(level, exception, message, _expression);
 #pragma warning restore CA2254
         }
         catch (Exception)
@@ -147,7 +147,8 @@ public sealed class ExpressionEvaluator
         {
             var op = Consume();
             var right = ParseUnary();
-            if (op.Kind == TokenKind.Divide && right == 0m)
+            if (op.Kind == TokenKind.Divide &&
+                right == 0m)
             {
                 throw new ParserException("Division by zero", op.Position);
             }

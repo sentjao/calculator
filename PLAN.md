@@ -74,9 +74,12 @@ are ruled out, since building the parser is the point of the task.
   (`2**3+1..2` reports `1..2`).
 - **Nesting:** at most 100 nested parentheses and signs, plus a check of the free stack, so
   deep input is an error, never a stack overflow.
-- **Logging:** `Microsoft.Extensions.Logging.Abstractions`. The logger is passed to the
-  `ExpressionEvaluator` constructor; no DI container.
-- **One evaluator per expression:** `new ExpressionEvaluator(expression, logger).Evaluate()`.
+- **Logging:** `Microsoft.Extensions.Logging.Abstractions`, no DI container. Each class gets
+  a logger of its own type from the static `CalculatorLogging.LoggerFactory` at the moment it
+  logs, so every log line names the class that wrote it, and no class can log under another
+  class's name. The application sets the factory once at startup; the default logs nothing.
+  The caller passes no logger around.
+- **One evaluator per expression:** `new ExpressionEvaluator(expression).Evaluate()`.
   The result is computed once and cached in a `Lazy<decimal>`: a second call returns the same
   value, or throws the same `ClientException`, without parsing or logging again. This also
   makes the class thread-safe.
@@ -94,6 +97,41 @@ are ruled out, since building the parser is the point of the task.
 - Buttons append to an expression shown in the display: digits, `.`, `+ - * /`, `(`, `)`.
   Also `=` (evaluate), `C` (clear), `⌫` (delete last character) and a precision setting.
 - Errors are shown as a message in the display; the app never crashes on bad input.
+- **MVVM helpers:** CommunityToolkit.Mvvm (Microsoft's MVVM library, the common choice in
+  WPF): `ObservableObject`, `[ObservableProperty]` on partial properties, `[RelayCommand]`
+  (a method `Input` becomes `InputCommand`).
+- **Behavior:**
+  - The display starts at `0`. A digit or `(` replaces that `0`; an operator or `.`
+    continues from it (`0+`, `0.`).
+  - `=` shows the result, rounded to the chosen precision, and the expression above it. The
+    displayed result becomes the current value: an operator continues from it (`5` → `5*`);
+    a digit, `.` or `(` starts a new calculation. What is displayed is what is used, so
+    `1/3` then `*3` gives `0.9999999999` at 10 places.
+  - An error shows the message, and the expression with the problem character in red (a red
+    marker when the problem is at the end). `⌫` and the other keys clear the error and go on
+    editing the expression; `C` resets to `0` at any time.
+  - Precision: a dropdown 0 to 20 (default 10). Changing it reformats the shown result from
+    the exact value, without evaluating again. Only the displayed result is rounded: at 0
+    places `3/2` shows `2`, and `3/2*2` shows `3`.
+  - Keyboard: the same keys as the buttons, plus Enter for `=`, Backspace for `⌫` and Esc
+    for `C`.
+  - The log file goes next to the exe, in `logs\calculator-gui-<date>.log`.
+- **Checks while typing:** the core reports every error. The ViewModel only refuses two keys
+  that can never be valid where they are typed: a second `.` in the same number, and `)`
+  when no `(` is open. The command's `CanExecute` is false, so the button is grayed out and
+  the keyboard key is ignored. Everything else (an unclosed `(`, overflow, a dangling
+  operator) is left to the core and shown as an error.
+- **Logs:** Serilog with a daily rolling file (`Serilog.Sinks.File`), plugged in through
+  `Serilog.Extensions.Logging` 10.0.0 (matches .NET 10) as `CalculatorLogging.LoggerFactory`
+  in `App.OnStartup`; nothing else in the app knows about Serilog. Each line names the class
+  that wrote it. Unhandled exceptions are logged by `App`, and the user sees "An unexpected
+  error occurred." instead of a crash.
+- **Style:** the look of the Windows Calculator, through WPF's built-in Windows 11 (Fluent)
+  theme, `ThemeMode="System"` in `App.xaml` (light or dark follows Windows), plus a few
+  styles of our own: a small gray expression line above a large result, digits in the
+  lighter button color, operators and the other keys in the darker one, `=` in the accent
+  color. `ThemeMode` is still experimental in .NET 10: set from C# it fails the build with
+  WPF0001, set in XAML it builds without a diagnostic.
 
 ## Names
 Namespaces `Calculator.Core`, `Calculator.Gui`, `Calculator.Tests`, `Calculator.Gui.Tests`.

@@ -160,6 +160,9 @@ class; the logger is passed to its constructor by hand:
 `new ExpressionEvaluator(ILogger<ExpressionEvaluator> logger)`, with an instance method
 `Evaluate(string expression)`. Tests pass `NullLogger` or the fake logger.
 
+**Superseded by comment 13 (step 2):** the logger is no longer passed in; each class gets its
+own from the static `CalculatorLogging.LoggerFactory`.
+
 **Decided:** the per-call parsing state (the tokens, the current index, the nesting depth)
 stays in instance fields. (A private nested class holding the state was considered and not
 chosen.)
@@ -554,3 +557,116 @@ All pass against the current code; together they catch the 6 surviving mutations
 **Recommendation:** add all of them.
 
 **Decided:** accepted: add all the tests.
+
+## Step 2: WPF client
+
+### 13. Static loggers instead of an injected logger
+**Comment:** Passing the logger in was a mistake. Each class should get its own logger
+statically, something like
+`private static ILogger<ExpressionEvaluator> logger = Logger.GetLogger<ExpressionEvaluator>();`.
+The UI then doesn't have to supply the library's logger, and each type logs under its own
+name. With injection, a class A that does `var logger = new Logger<B>(); var b = new B(logger);`
+holds B's logger: anything A logs with it shows up as B's, which is misleading. Static
+per-class loggers rule that out.
+
+**Answer:** Agreed. It's the pattern of NLog (`LogManager.GetCurrentClassLogger()`) and
+Serilog (`Log.ForContext<T>()`). The category is fixed by the class that declares the
+logger, so no class can log under another's name by accident, and the ViewModel needs no
+logging plumbing: `new ExpressionEvaluator(expression).Evaluate()`. Two details:
+- **Fetch the logger when it's used,** not in a static field initializer. A static field is
+  set when the class is first used; if that's before the app has configured logging, the
+  class keeps a "no logging" logger forever, without any warning.
+- **Global state in tests:** xUnit runs test classes in parallel, so the tests that check
+  logging must not run alongside others that log.
+
+**Agreed change:**
+- New public static class `CalculatorLogging` in the library with one property,
+  `ILoggerFactory LoggerFactory`, `NullLoggerFactory.Instance` by default; setting it to
+  null throws `ArgumentNullException`. The app sets it once at startup.
+- `ExpressionEvaluator` gets its logger through
+  `private static ILogger Logger => CalculatorLogging.LoggerFactory.CreateLogger<ExpressionEvaluator>();`.
+  The constructor loses the logger parameter: `new ExpressionEvaluator(expression)`. It stays
+  a regular constructor (it binds the `Lazy` to `Compute`, see comment 11).
+- The safe `Log` helper (R1) also covers fetching the logger, so a failing factory can't
+  replace the `ClientException` either.
+- Tests: `FakeLogger` and `ThrowingLogger` are handed out by a small test factory, which also
+  records the category asked for. `ErrorHandlingTests` sets the factory before each test and
+  resets it after, and runs in an xUnit collection with parallelization turned off. New
+  tests: the category is `Calculator.Core.ExpressionEvaluator`; a failing factory doesn't
+  replace the `ClientException`; a null factory is rejected. The test for a null logger in
+  the constructor goes away.
+- **Follow-up (exchange 58):** the developer noted that a static declaration runs before
+  `App.OnStartup`. It does for a static *field* (`=`), not for the property (`=>`) used here,
+  whose body runs on every access. Since `=` and `=>` are easy to confuse and both compile,
+  a guard test in each test project (`LoggerFieldTests`) uses reflection to fail if any static
+  field in the assembly holds an `ILogger`. Checked: changing `=>` to `=` in
+  `ExpressionEvaluator` makes the guard and the logging tests fail. The GUI's template test
+  `UnitTest1.cs` is replaced by its guard test.
+- PLAN.md: "Logging" and "One evaluator per expression" updated. This reverses the "Decided"
+  part of comment 6 (the logger passed to the constructor by hand).
+
+**Status:** applied
+
+## Step 2: developer's review
+
+### 14. WPF0001 on `ThemeMode`
+**Comment:** "'System.Windows.Application.ThemeMode()' is for evaluation purposes only and is
+subject to change or removal in future updates. Suppress this diagnostic to proceed."
+
+**Answer:** A clean `dotnet build` of the solution doesn't report it: set in XAML,
+`ThemeMode` passes the command-line build (checked again with `--no-incremental`). The IDE
+analyzes the XAML on its own and reports WPF0001 there, as an error. The API is experimental
+in .NET 10, and we chose it knowingly (exchange 61), so the diagnostic is suppressed for the
+GUI project, with a comment saying why.
+
+**Agreed change:** `<NoWarn>$(NoWarn);WPF0001</NoWarn>` in `calculator-gui.csproj`, with a
+comment; the comment in `App.xaml` updated to match.
+
+**Status:** applied
+
+### 15. `string.Empty` instead of `""`
+**Comment:** `History = ""`: prefer `string.Empty`.
+
+**Agreed change:** `string.Empty` for empty strings in all C# code, the tests included. The
+exception is attribute arguments such as `[InlineData("")]`: an attribute needs a constant,
+and `string.Empty` is a static field, not a constant.
+
+**Status:** applied
+
+### 16. One condition per line
+**Comment:** In `IsInputCharacter`, the `while` in `TrailingNumber` and elsewhere, put each
+condition on its own line, so they're easier to grasp:
+
+```csharp
+private static bool IsInputCharacter(char c) =>
+      char.IsAsciiDigit(c) ||
+      c == '.' ||
+      ...
+```
+
+**Agreed change:** every condition with `&&` or `||` gets one condition per line, the
+operator at the end of the line, in the library, the GUI and the tests. The `while` in
+`TrailingNumber` had a condition nested in another; its inner part becomes a small method,
+`IsNumberCharacter(char)`, so each line holds one plain condition.
+
+**Status:** applied
+
+**No independent reviewer for step 2:** the developer decided a review by a separate agent
+isn't needed this time.
+
+### 17. "Base type 'Window' is already specified in other parts"
+**Comment:** The IDE warns that the base class in `public partial class MainWindow : Window` is
+redundant. It's fine as it is: every part of the class should show that it inherits from
+`Window`. Suppress the warning.
+
+**Answer:** Agreed. The other part of the partial class is generated from the XAML
+(`MainWindow.g.cs`) and already names the base class, so Rider's inspection
+`RedundantExtendsListEntry` flags ours. Keeping it states the base class where developers
+read the code. The same applies to `App : Application`. The compiler doesn't warn about it;
+this is a Rider (ReSharper) inspection, so it's turned off in `.editorconfig`, which Rider
+reads.
+
+**Agreed change:** `resharper_redundant_extends_list_entry_highlighting = none` in
+`.editorconfig` under `[*.cs]`, with a comment.
+
+**Status:** applied

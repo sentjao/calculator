@@ -1876,3 +1876,986 @@ I applied all the reviewer items R1–R16. The build has 0 warnings, and all 210
 This is in the transcript as exchange 50.
 
 Should I commit and push step 1 now, or do you want to review the changes first?
+
+---
+
+# Exchange 51
+
+### User
+> Let's commit and push.
+
+### Assistant
+`[Tool: Bash → git status, the last commits' message style, the .gitignore]`
+
+`[Tool: Bash → git add everything except NEXT-SESSION.md; git commit → 57ff0e7 "Add the core library and its tests (step 1)" (Git warned that LF line endings will become CRLF, from the Windows autocrlf setting; harmless); git push → d065702..57ff0e7 on main]`
+
+`[Tool: Bash → appended exchange 51 to transcript.md]`
+
+Step 1 is committed and pushed: commit `57ff0e7`, "Add the core library and its tests (step 1)", on `main` at https://github.com/sentjao/calculator.
+
+It contains the library, the 210 tests, `.editorconfig`, `Directory.Build.props`, `REVIEW.md`, the updated `PLAN.md`, and the transcript up to exchange 50.
+
+Two things are not in it:
+- **`NEXT-SESSION.md`** stays uncommitted. It's a working file that you said will be updated when we start a new session.
+- **This exchange (51)** is in `transcript.md` but not committed yet. It goes into the step 2 commit, the same way earlier exchanges did.
+
+Next is step 2: the WPF app, with `CalculatorViewModel`, the button grid and the ViewModel tests. The decision left open from comment 6, where the GUI's logs go, belongs to that step.
+
+---
+
+# Exchange 52
+
+### User
+> Switching to another thread for WPF client.
+
+### Assistant
+`[Tool: Bash → listed the GUI projects (still templates) and read the "GUI" section of PLAN.md]`
+
+`[Tool: Write NEXT-SESSION.md → rewritten for step 2: step 1 done (57ff0e7), the library API as the GUI will use it, the step 2 spec, the open decision on where the GUI's logs go, the working and style rules, continue from exchange 53]`
+
+`[Tool: Bash → appended exchange 52 to transcript.md]`
+
+I updated [NEXT-SESSION.md](NEXT-SESSION.md) for the WPF session. It covers:
+- Step 1 is done and pushed (`57ff0e7`).
+- The library API as the GUI will use it: `new ExpressionEvaluator(expression, logger).Evaluate()`, `ClientException` with `Message` and `Position`, and `ResultFormatter.Format` with precision 0–20.
+- The step 2 spec from PLAN.md.
+- The open decision on where the GUI's logs go.
+- Your working rules and the style decisions from REVIEW.md.
+- The transcript continues from exchange 53.
+
+To start, open a new session in this folder and paste:
+
+```
+We're continuing the calculator exam project in this folder: step 2, the WPF client. First read NEXT-SESSION.md, then PLAN.md, REVIEW.md, and the last few exchanges of transcript.md. Follow the working rules in NEXT-SESSION.md, especially the word-for-word transcript (start with a note that a new session began, and continue from exchange 53). Before writing code, discuss the design of the ViewModel and where the logs go.
+```
+
+Exchanges 51 and 52 are in `transcript.md` but not committed yet. They go into the step 2 commit. This is in the transcript as exchange 52.
+
+---
+
+*A new session began here: the same project, now step 2, the WPF client. The assistant
+started without the earlier conversation and picked up the context from `NEXT-SESSION.md`,
+`PLAN.md`, `REVIEW.md` and the end of this transcript.*
+
+---
+
+# Exchange 53
+
+### User
+> We're continuing the calculator exam project in this folder: step 2, the WPF client. First read NEXT-SESSION.md, then PLAN.md, REVIEW.md, and the last few exchanges of transcript.md. Follow the working rules in NEXT-SESSION.md, especially the word-for-word transcript (start with a note that a new session began, and continue from exchange 53). Before writing code, discuss the design of the ViewModel and where the logs go.
+>
+> We'll start discussing the UI and its logic.
+
+### Assistant
+`[Tool: Bash → read NEXT-SESSION.md, PLAN.md and REVIEW.md; listed the project folders]`
+
+`[Tool: Bash → found the exchange headings in transcript.md and read its header]`
+
+`[Tool: Read transcript.md → exchanges 49-52]`
+
+`[Tool: Bash → read ExpressionEvaluator.cs, ClientException.cs, ResultFormatter.cs, the two GUI project files and App.xaml(.cs); git diff --stat]`
+
+`[Tool: Bash → appended the new-session note and exchange 53 to transcript.md]`
+
+I've read NEXT-SESSION.md, PLAN.md, REVIEW.md, the end of the transcript and the library's public API. Below is a proposal for the UI and its logic, and then for the logs. I haven't written any code; only the transcript has changed.
+
+## The window
+```
+             2*(3+4)-1     ← the expression (small)
+                    13     ← the result or the error (large)
+  Precision: [10 ▾]
+  [ C ] [ ⌫ ] [ ( ] [ ) ]
+  [ 7 ] [ 8 ] [ 9 ] [ / ]
+  [ 4 ] [ 5 ] [ 6 ] [ * ]
+  [ 1 ] [ 2 ] [ 3 ] [ - ]
+  [ 0 ] [ . ] [ = ] [ + ]
+```
+There are two display lines, as in the Windows calculator: the expression on top and the result or the error below it. The 20 buttons sit in a 4×5 grid.
+
+## The ViewModel
+`CalculatorViewModel(ILogger<ExpressionEvaluator> logger)` has a primary constructor and implements `INotifyPropertyChanged`. `ICommand` and `INotifyPropertyChanged` come from `System.ObjectModel`, not from WPF. The namespace is called `System.Windows.Input`, but it's part of the base library, so the tests don't need a window.
+
+The view binds to these properties:
+- `Expression` (string): the text entered so far.
+- `Output` (string): the formatted result, the error message, or empty.
+- `HasError` (bool): when true, the view shows `Output` in red.
+- `ErrorPosition` (int?): where the problem is (see point 3).
+- `DecimalPlaces` (int, 0–20, default 10), with `DecimalPlacesOptions` (0 to 20) for the dropdown.
+
+Commands:
+- `InputCommand` takes a parameter. All 17 input buttons share this one command, and each button passes its character (`CommandParameter="7"`). The ViewModel accepts only the characters in the plan, so a typo in the XAML can't put an unexpected character into the expression. The alternative is one command per button: 17 properties and no parameter.
+- `EvaluateCommand` (`=`), `ClearCommand` (`C`) and `BackspaceCommand` (`⌫`).
+
+I'd write the MVVM plumbing by hand: `INotifyPropertyChanged` and a small `RelayCommand`, about 30 lines. The alternative, CommunityToolkit.Mvvm, adds another package and DLL for very little gain here. That's the same reasoning as "no DI container".
+
+## Behavior: points to decide
+1. **What the next button does after `=`.** I suggest the usual calculator behavior:
+   - An operator (`+ - * /`) continues from the result. `2+3` `=` gives `5`, then `*2` gives `5*2`.
+   - A digit, `.` or `(` starts a new expression.
+   - `⌫` goes back to editing the expression, and the result line clears.
+
+   Continuing from the result uses the *displayed* (rounded) text, so the user gets exactly what they see. The alternative: the result is only displayed, and every button keeps appending to the old expression.
+2. **After an error,** the expression stays, so the user can fix it with `⌫`. The error clears as soon as any button is pressed.
+3. **Showing the position.** The message already says "at position 5" or "at the end of the expression". In addition, the expression line would show the character at that position in red, or a red marker after the last character when the position equals the length. To keep this testable, the ViewModel exposes the expression in three parts (`ExpressionBeforeError`, `ErrorText`, `ExpressionAfterError`), and the view puts them in three `Run`s. The alternative is the message alone, with no highlight, which is simpler.
+4. **Precision:** a dropdown from 0 to 20. Changing it reformats the current result from the unrounded `decimal` that the ViewModel keeps, with no second evaluation. Alternatives: a slider, or `−`/`+` buttons.
+5. **`=` on an empty expression** does nothing, instead of showing "The expression is empty."
+6. **Buttons are never disabled,** not even ones that would make the expression invalid, like `)` with no `(` open. The parser reports the error, as the plan says. Disabling buttons would mean writing a second grammar inside the ViewModel.
+7. **Keyboard input.** The plan says buttons only, but typing digits and operators on the keyboard would be easy to add, with key bindings to the same commands. Do you want it?
+8. **"Never crashes."** The ViewModel catches only `ClientException`. On top of that, `App` handles `DispatcherUnhandledException` and `AppDomain.UnhandledException`: it logs the exception and shows "An unexpected error occurred." instead of closing the window.
+
+Two small things I'd do without asking: change the `RootNamespace` of the GUI projects to `Calculator.Gui` and `Calculator.Gui.Tests` (they're still `calculator_gui`), and keep long expressions readable by scrolling the expression line to its end.
+
+## Where the logs go
+What gets logged: the library logs every failed evaluation, always with the exception object. User mistakes are logged at Information and bugs at Error. The GUI adds the unhandled exceptions from point 8. Successful evaluations aren't logged.
+
+Options:
+- **A. Our own small file logger (recommended).** A `FileLogger` class implements `ILogger<T>` in about 40 lines, with no new package. Each entry is appended with a timestamp, the level, the message and `exception.ToString()`, which includes inner exceptions and the stack trace. The logger opens and closes the file for each entry, under a lock, so the file is never left open. If a write fails, the library already ignores the logger's exception, and the `App` handler will do the same.
+- **B. Debug output** (`Microsoft.Extensions.Logging.Debug`): two packages and no code of our own. The catch: the logs are visible only when a debugger is attached, so neither a user nor the examiner ever sees them.
+- **C. Serilog with a file sink:** a full logging library with rolling files. It adds several DLLs to the ZIP for a few lines of logs a day.
+- The Windows Event Log is ruled out: registering an event source needs admin rights.
+
+With option A, the file could go in one of two places:
+- **Next to the exe,** in `logs\calculator-gui.log` (recommended for this project). The examiner who unzips the app finds it easily. If the folder is read-only, for example under Program Files, logging fails silently and the app keeps working.
+- **`%LOCALAPPDATA%\Calculator\calculator-gui.log`:** the Windows convention and always writable, but harder to find.
+
+`FileLogger` would get its own tests in `calculator-gui-tests`: one checks that an entry includes the inner exception, another that the logger doesn't throw when the file can't be written.
+
+This is in the transcript as exchange 53.
+
+Which options do you choose for points 1–8 and for the logs?
+
+---
+
+# Exchange 54
+
+### User
+> I think it was wrong after all to inject the logger this way, we could declare it as private static ILogger<ExpressionEvaluator> logger = Logger.GetLogger<ExpressionEvaluator>();  - some sort of interface like this. Doing this we could have remove dependency of the UI on the business layer and also log more granularly: we would not inject the logger and pass it by the stack, but each type would log with its own type, we would know at once which type produced each log line. Do you think what I am saying makes sense and do you think it is still easy to change?
+
+### Assistant
+`[Tool: Bash → counted where the tests create evaluators and loggers: one helper in TestHelpers.cs, plus ErrorHandlingTests (FakeLogger field, ThrowingLogger, the 32-thread test)]`
+
+`[Tool: Bash → appended exchange 54 to transcript.md]`
+
+Yes, it makes sense, and it's still easy to change. It's the pattern NLog (`LogManager.GetCurrentClassLogger()`) and Serilog (`Log.ForContext<T>()`) are built around. One part of your argument is strong, one is weaker than it looks, and there's one trap to avoid.
+
+**The strong part: the caller shouldn't have to know how the library logs.** Today the ViewModel must get an `ILogger<ExpressionEvaluator>` and pass it on with every expression, only because the library wants to log. That ties the ViewModel to a detail of the library. With a static logger, the call becomes `new ExpressionEvaluator(expression).Evaluate()`, and the ViewModel's constructor takes no logger. One caveat: the UI still references the library, since it calls `ExpressionEvaluator` and `ResultFormatter`. What goes away is the logging plumbing through the ViewModel, not the dependency on the library.
+
+**The weaker part: "which type produced each line".** `ILogger<ExpressionEvaluator>` already writes its category, `Calculator.Core.ExpressionEvaluator`, on every line, so we'd know that today too. And by design (review comment 6), errors are wrapped where they happen and logged *once*, at the entry point, with the exception object. Its stack trace already shows the type and method that threw: `Tokenizer.FlushNumber`, `ExpressionEvaluator.Apply` and so on. If the inner classes logged too, the same error would appear several times. The real gain is that a class *can* log without plumbing when it needs to, for example the static `Tokenizer`, which can't receive an injected logger at all.
+
+**The trap: when the logger is fetched.** `private static ILogger logger = Logger.GetLogger<T>()` runs once, when the class is first used. If that happens before the app has configured logging, the class keeps a "no logging" logger forever, and nothing warns you. So the class should ask for the logger at the moment it logs, not store it in a static field:
+
+```csharp
+// In the library: one global switch, "no logging" by default.
+public static class CalculatorLogging
+{
+    public static ILoggerFactory LoggerFactory { get; set; } = NullLoggerFactory.Instance;
+}
+
+// In ExpressionEvaluator:
+private static ILogger Logger => CalculatorLogging.LoggerFactory.CreateLogger<ExpressionEvaluator>();
+```
+
+`App` sets `CalculatorLogging.LoggerFactory` once at startup, with our `FileLogger` behind it. That's the only place in the GUI that knows about logging. The ViewModel never sees a logger.
+
+**The cost: global state in tests.** xUnit runs test classes in parallel, and with one static factory, one class's `FakeLogger` would receive the log lines of tests running in other classes. That only matters for the tests that check logging (`ErrorHandlingTests`, including the throwing logger and the 32-thread test). They go into one xUnit collection with parallelization turned off, and they set the factory before each test and reset it after. The other ~190 tests don't look at logs and stay parallel.
+
+**How much changes:**
+- Library: the constructor loses its logger parameter (it stays a regular constructor, because it still binds the `Lazy` to `Compute`), the new `CalculatorLogging` class, and the `Log` helper uses the static logger. It still ignores the logger's own exceptions. The library needs no new package: `ILoggerFactory` and `NullLoggerFactory` are in the Abstractions package we already have.
+- Tests: the helper in `TestHelpers.cs` drops `NullLogger`. `FakeLogger` and `ThrowingLogger` get a small factory around them. `ErrorHandlingTests` moves to the non-parallel collection.
+- Docs: PLAN.md ("Logging", "One evaluator per expression") and a REVIEW.md entry, since this reverses the "Decided" part of comment 6 ("the logger is passed to its constructor by hand"). It's a change to the step 1 code, so it goes into the step 2 commit.
+
+My view: worth doing, with the logger fetched when it's used (not in a static field) and the logging tests run serially.
+
+This is in the transcript as exchange 54.
+
+Should I record this as the first step 2 item in REVIEW.md, with the static `CalculatorLogging.LoggerFactory` fetched when used, and apply it before we continue with the UI points?
+
+---
+
+# Exchange 55
+
+### User
+> Look what I mean. Let's say we have a class A which calls var logger = new Logger<B>(); var b = new B(logger); Apparently, when used in B, the logger writes all correctly. But it is created in A! So, if we call logger.Info(...) from A, the log will show the call is from B and this is misleading. We totally avoid it if we change to the static loggers.
+
+### Assistant
+`[Tool: Bash → appended exchange 55 to transcript.md]`
+
+Now I see it, and you're right. I answered a different question before ("can we tell which type logged?"). Your point is that injection lets the *wrong* type log under B's name: A holds an `ILogger<B>`, so anything A writes with it shows up as B's. Nothing in the compiler or at runtime catches that. The log line simply looks like B's.
+
+Our own design would have run straight into it. In exchange 53 I proposed that the ViewModel take an `ILogger<ExpressionEvaluator>`, and that `App` log the unhandled exceptions. The easiest way to log from the ViewModel or `App` would then be the evaluator's logger that's already at hand, and every such line would claim to come from `ExpressionEvaluator`.
+
+With a static logger per class, the category is fixed by the class that declares it:
+
+```csharp
+// In ExpressionEvaluator
+private static ILogger Logger => CalculatorLogging.LoggerFactory.CreateLogger<ExpressionEvaluator>();
+
+// In App
+private static ILogger Logger => CalculatorLogging.LoggerFactory.CreateLogger<App>();
+```
+
+A never holds B's logger, so it can't write with it by accident. Someone could still write `CreateLogger<B>()` inside A on purpose, but that would stand out in A's own code, and a review would catch it. With injection, the mistake hides in a constructor argument.
+
+So your argument for the static loggers is stronger than the one I gave: correct log categories by construction, and no logging plumbing through the ViewModel. The rest of my previous answer still applies: fetch the logger when it's used rather than in a static field initializer, set the factory once at startup, and run the logging tests serially.
+
+This is in the transcript as exchange 55.
+
+When you say go, I'll record it in REVIEW.md as the first step 2 item and apply it, and then we'll go back to the UI points from exchange 53.
+
+---
+
+# Exchange 56
+
+### User
+> Let's do this, I will review, we'll push it and then we'll go ahead with the UI.
+
+### Assistant
+`[Tool: Bash → read TestHelpers.cs, ErrorHandlingTests.cs and the two library/test project files]`
+
+`[Tool: Bash → REVIEW.md: new section "Step 2: WPF client" with comment 13 (static loggers): the comment, the answer, the agreed change]`
+
+`[Tool: Write src/calculator/CalculatorLogging.cs → public static class with ILoggerFactory LoggerFactory, NullLoggerFactory by default, null rejected]`
+
+`[Tool: Bash → ExpressionEvaluator.cs: constructor takes only the expression; the _logger field and the null check removed; a static Logger property that fetches CreateLogger<ExpressionEvaluator>() when used; the safe Log helper now also covers fetching the logger; docs updated]`
+
+`[Tool: Bash → TestHelpers.cs: helper without NullLogger, new TestLoggerFactory (records the categories) and ThrowingLoggerFactory, FakeLogger and ThrowingLogger now plain ILogger. ErrorHandlingTests.cs: a non-parallel "Logging" collection, the factory set in the constructor and reset in Dispose; the null-logger test replaced by tests for the category, a null factory and a throwing factory. dotnet build → 0 warnings, 0 errors]`
+
+`[Tool: Bash → dotnet test → 212 passed (calculator-tests), 1 passed (GUI template)]`
+
+`[Tool: Bash → PLAN.md "Logging" and "One evaluator per expression"; NEXT-SESSION.md library notes; REVIEW.md comment 6 marked superseded by 13; git diff --stat]`
+
+`[Tool: Bash → appended exchange 56 to transcript.md]`
+
+The static loggers are in. The build has 0 warnings, and all 212 library tests pass. Nothing is committed: it's ready for your review.
+
+**Library**
+- New [CalculatorLogging.cs](src/calculator/CalculatorLogging.cs): a static class with one property, `LoggerFactory`. By default it logs nothing (`NullLoggerFactory`), and setting it to null throws `ArgumentNullException`. The app sets it once at startup.
+- [ExpressionEvaluator.cs](src/calculator/ExpressionEvaluator.cs): the constructor takes only the expression, `new ExpressionEvaluator(expression)`. The class gets its logger through `private static ILogger Logger => CalculatorLogging.LoggerFactory.CreateLogger<ExpressionEvaluator>();`, fetched each time it logs, never stored. The safe `Log` helper now also covers fetching the logger, so a broken factory can't replace the `ClientException` either. The constructor stays a regular one, because it still binds the `Lazy` to `Compute`.
+
+**Tests**
+- [TestHelpers.cs](tests/calculator-tests/TestHelpers.cs): the shared helper no longer needs `NullLogger`. A new `TestLoggerFactory` hands out a given logger and records which categories were asked for. A `ThrowingLoggerFactory` fails on every request. `FakeLogger` and `ThrowingLogger` are now plain `ILogger`.
+- [ErrorHandlingTests.cs](tests/calculator-tests/ErrorHandlingTests.cs): it sets the factory in its constructor and resets it in `Dispose`. It runs in an xUnit collection with parallelization turned off, so no other test logs at the same time.
+- The test for a null logger is gone, since there's no logger parameter anymore. Three new tests: the log category is `Calculator.Core.ExpressionEvaluator`, a null factory is rejected, and a throwing factory still gives the user the normal message. That's 210 − 1 + 3 = 212.
+
+**Docs:** [REVIEW.md](REVIEW.md) has a new section, "Step 2: WPF client", with this as comment 13, and comment 6's old decision is marked as superseded. [PLAN.md](PLAN.md) describes the new logging and the one-argument constructor. NEXT-SESSION.md is updated too (it isn't committed).
+
+One choice I made that you may want to look at: `LoggerFactory` is a plain static property, with no lock and no `volatile`. It's set once at startup, before any evaluation, so that's enough here.
+
+This is in the transcript as exchange 56.
+
+---
+
+# Exchange 57
+
+### User
+> Where are we going to set the LoggerFactory in the prod code?
+
+### Assistant
+`[Tool: Bash → appended exchange 57 to transcript.md]`
+
+In the GUI's `App`, at startup, before the main window and its ViewModel are created. `App` is the one place that knows the whole application (the composition root), so it's the only place that knows where logs go. The library and the ViewModel never set the factory; they only use it.
+
+Right now no production code sets it, because the GUI is still the template. Until step 2 is done, the library logs nothing, which is the safe default.
+
+The plan for `App`:
+
+```csharp
+public partial class App : Application
+{
+    private static ILogger Logger => CalculatorLogging.LoggerFactory.CreateLogger<App>();
+
+    protected override void OnStartup(StartupEventArgs e)
+    {
+        base.OnStartup(e);
+
+        // First thing: every log line after this goes to the file.
+        CalculatorLogging.LoggerFactory = new FileLoggerFactory(LogFilePath);
+
+        DispatcherUnhandledException += OnDispatcherUnhandledException;
+        AppDomain.CurrentDomain.UnhandledException += OnUnhandledException;
+
+        new MainWindow { DataContext = new CalculatorViewModel() }.Show();
+    }
+}
+```
+
+Three details:
+- **`StartupUri` comes out of `App.xaml`.** With it, WPF creates the window on its own, and the order of "set the factory, then create the window" would be hidden in the framework. Creating the window in `OnStartup` makes the order visible in the code.
+- **`FileLoggerFactory` is ours,** in the GUI project: a small `ILoggerFactory` whose `CreateLogger(category)` returns a `FileLogger` that writes that category on every line. The alternative is Microsoft's `LoggerFactory` with our `FileLogger` as a provider. That needs the `Microsoft.Extensions.Logging` package, which brings a few more DLLs (Options, DI abstractions) into the ZIP, all to call one method on our own class. Our own factory is about 15 lines.
+- **The path** is still your choice from exchange 53: next to the exe (`logs\calculator-gui.log`) or under `%LOCALAPPDATA%`.
+
+This is in the transcript as exchange 57.
+
+---
+
+# Exchange 58
+
+### User
+> This is OK, but I think we may have a problem here: the static declaration is executed before OnStartup.
+
+### Assistant
+`[Tool: Bash → appended exchange 58 to transcript.md]`
+
+That would be a real problem with a static *field*, but `Logger` is a static *property*, and the difference is one character: `=>` instead of `=`.
+
+```csharp
+// Field: the initializer runs once, when the class is first used. For App that's before
+// OnStartup (WPF's Main creates the App first), so it would keep the NullLoggerFactory's
+// logger forever.
+private static ILogger Logger = CalculatorLogging.LoggerFactory.CreateLogger<App>();
+
+// Property: the body runs on every access. Nothing is created until the first log call,
+// and that's after OnStartup has set the factory.
+private static ILogger Logger => CalculatorLogging.LoggerFactory.CreateLogger<App>();
+```
+
+Both `ExpressionEvaluator` and the `App` sketch use the property form. That's the trap I mentioned in exchange 54, and it's why `CalculatorLogging`'s documentation says the logger isn't kept in a static field.
+
+The tests already show it works. xUnit runs the non-parallel `Logging` collection after the parallel test classes, and by then those classes have evaluated hundreds of expressions, so `ExpressionEvaluator` was long in use. `ErrorHandlingTests` then sets the factory, and the log entries still reach its `FakeLogger`. With a field, they'd go to the `NullLogger` and those tests would fail.
+
+The cost: `CreateLogger` runs on every log call. Here the library logs only failed evaluations, so that's nothing. Our `FileLoggerFactory` can also keep one logger per category in a dictionary.
+
+The weak spot is that `=` and `=>` are easy to confuse, and both compile. A guard against that: a test that goes through every type in the library with reflection and fails if any static field has type `ILogger`, with the same test in the GUI tests for the GUI assembly. It's a few lines.
+
+This is in the transcript as exchange 58.
+
+Should I add that guard test to both test projects?
+
+---
+
+# Exchange 59
+
+### User
+> Ah, right! It's lazy 🙂 Good. Yes, please add the guard tests.
+
+### Assistant
+`[Tool: Bash → listed the GUI test project: only the template UnitTest1.cs]`
+
+`[Tool: Write tests/calculator-tests/LoggerFieldTests.cs → reflection over every type in the library: fails if a static field (public or not, auto-property backing fields included) holds an ILogger]`
+
+`[Tool: Bash → git rm the GUI template test UnitTest1.cs; wrote tests/calculator-gui-tests/LoggerFieldTests.cs, the same check for the GUI assembly; dotnet build → 0 warnings, 0 errors]`
+
+`[Tool: Bash → dotnet test → 213 + 1 passed. Then changed "Logger =>" to "Logger =" in ExpressionEvaluator.cs on purpose: the guard failed and named "Calculator.Core.ExpressionEvaluator.Logger", and the logging tests failed too (their entries went to the NullLogger). Restored the file from a scratch copy]`
+
+`[Tool: Bash → confirmed the restored "Logger =>" line; library tests → 213 passed]`
+
+`[Tool: Bash → REVIEW.md comment 13: follow-up on the guard tests; appended exchange 59 to transcript.md]`
+
+The guard tests are in, one in each test project. The build has 0 warnings, and all tests pass: 213 in the library and 1 in the GUI tests.
+
+- [tests/calculator-tests/LoggerFieldTests.cs](tests/calculator-tests/LoggerFieldTests.cs) goes through every type in the library with reflection, and fails if any static field holds an `ILogger`. That includes private fields and the hidden backing field of an auto-property, so `static ILogger Logger { get; } = ...` is caught too. The failure names the field.
+- [tests/calculator-gui-tests/LoggerFieldTests.cs](tests/calculator-gui-tests/LoggerFieldTests.cs) does the same for the GUI assembly. It replaces the template's empty `UnitTest1.cs`, which I deleted. It refers to `calculator_gui.App`, the template namespace, which changes to `Calculator.Gui` with the UI work.
+
+I checked that the guard really catches the mistake: I changed `=>` to `=` in `ExpressionEvaluator`, and the guard failed with "Calculator.Core.ExpressionEvaluator.Logger". The logging tests failed too, since their entries went to the `NullLogger`. Then I restored the file.
+
+`CalculatorLogging`'s own static field holds the `ILoggerFactory`, not a logger, so the guard ignores it, as it should.
+
+REVIEW.md comment 13 now records your observation and the guard tests. Nothing is committed.
+
+This is in the transcript as exchange 59.
+
+Is the change ready to commit and push, or do you want to review more first?
+
+---
+
+# Exchange 60
+
+### User
+> Great, let's begin with the WPF. I saw your keyboard, it has all buttons we need. What style shall we choose? Unfortunately we have no designer so let's just copy the style of the regular calculator which comes with Windows - ours is simpler but I mean the colors and styles etc. What do you think, is it a good idea? This is an assignment after all, we are not supposed to excel in UI/UX here, I guess.
+
+### Assistant
+`[Tool: Bash → appended exchange 60 to transcript.md]`
+
+Yes, it's a good idea, and you're right about the priorities. The assignment is graded on the calculator working, the tests and how AI was used. The UI only has to look clean and familiar. Following the Windows Calculator gives us a tested design for free, and a user knows at once how to use it.
+
+I'd follow its *design language* rather than copy it pixel by pixel. The Windows Calculator is built on Windows 11's Fluent design, and since .NET 9, WPF ships that design itself: one line in `App.xaml`, `ThemeMode="System"`, gives every control the Windows 11 look. That means rounded buttons, the Segoe UI Variable font, the user's accent color, and light or dark mode following the Windows setting. On top of that, a few styles of our own bring it close to the Calculator:
+- **Display:** the expression small and gray, right-aligned; the result large (about 40 pt) and semibold below it; the error in red.
+- **Buttons:** digits and `.` in the lighter button color, the operators, parentheses, `C` and `⌫` in the slightly darker one, and `=` filled with the accent color, as in the Calculator.
+- **Window:** small and narrow (about 320 × 500), resizable, with the button grid stretching.
+
+One catch: in .NET 9, `ThemeMode` was marked *experimental*, so using it gives warning WPF0001. If that's still true in .NET 10, I'd turn off that one warning in the GUI project with a comment explaining why, so the build stays at 0 warnings. I'll check when I build.
+
+The alternative is to write the styles by hand with fixed colors: about 50 more lines of XAML, light mode only, and no dependency on an experimental API. The result looks similar, but it's a copy of the look rather than the real Windows theme.
+
+My recommendation: the built-in Fluent theme plus our few styles. It's less code and it looks like a real Windows 11 app.
+
+The logging change from exchanges 54–59 is still uncommitted. It will go into the step 2 commit, unless you want it committed on its own first.
+
+This is in the transcript as exchange 60.
+
+Should I use the built-in Fluent theme (`ThemeMode="System"`) with our own styles on top, or hand-written styles?
+
+---
+
+# Exchange 61
+
+### User
+> Fluent theme
+
+### Assistant
+`[Tool: Bash → in the scratch folder: dotnet new wpf, ThemeMode="System" added to App.xaml → dotnet build: 0 warnings, 0 errors]`
+
+`[Tool: Bash → the same probe with ThemeMode set in App.xaml.cs instead → error WPF0001 ("is for evaluation purposes only... Suppress this diagnostic to proceed"); SDK 10.0.401]`
+
+`[Tool: Bash → deleted the probe; PLAN.md "GUI": the style decision; appended exchange 61 to transcript.md]`
+
+The Fluent theme it is. I checked the "experimental" catch with a throwaway WPF project on our SDK (10.0.401):
+- Set in **C#** (`ThemeMode = ThemeMode.System;`), it's still experimental in .NET 10, and even worse than in .NET 9: WPF0001 is an *error*, so the build fails unless it's suppressed.
+- Set in **XAML** (`ThemeMode="System"` on `<Application>`), it builds with 0 warnings and no diagnostic.
+
+So we set it in `App.xaml`, and no suppression is needed. I added the style decision to the "GUI" section of [PLAN.md](PLAN.md).
+
+Before I write the code, the points from exchange 53 are still open. Here are my recommendations again, in short:
+1. **After `=`:** an operator continues from the displayed result; a digit, `.` or `(` starts a new expression; `⌫` goes back to editing the expression.
+2. **After an error:** the expression stays; the error clears with the next button.
+3. **Error position:** the message, plus the character at that position in red in the expression line (a red marker at the end when the position equals the length).
+4. **Precision:** a dropdown 0–20; changing it reformats the current result without evaluating again.
+5. **`=` on an empty expression:** does nothing.
+6. **No disabled buttons:** the parser reports invalid input.
+7. **Keyboard:** your call. It's easy to add: digits, operators, parentheses, Enter for `=`, Backspace for `⌫` and Esc for `C`.
+8. **Unhandled exceptions:** `App` logs them and shows "An unexpected error occurred." instead of crashing.
+
+Also: the MVVM plumbing by hand (no CommunityToolkit.Mvvm), one `InputCommand` with the character as its parameter, and `RootNamespace` changed to `Calculator.Gui` / `Calculator.Gui.Tests`.
+
+**Logs:** our own `FileLogger` and `FileLoggerFactory`, no new package. The file goes either next to the exe (`logs\calculator-gui.log`, my recommendation, easy for the examiner to find) or under `%LOCALAPPDATA%\Calculator\`.
+
+This is in the transcript as exchange 61.
+
+Shall I go with all the recommendations above, with keyboard input and the log file next to the exe, or do you want to change any of them?
+
+---
+
+# Exchange 62
+
+### User
+> 1. After =, the result is still displayed. It becomes the "current" value (the default current is 0) and we can continue calculating from there. Pressing C resets to 0.
+> 2. After an error: display an error. Pressing C resets to 0. We might want to introduce some basic UI validations: no second dot within the number, no ) before (, no unclosed (, no overflow. But if this is too much effort, we may just skip them and put the burden on the core.
+> 3. Error at position in red - good idea, I accept it.
+> 4. Accepted. 0 means we only work with integers, right? Then 3/2=2 (since we round with away from zero style)?
+> 5. Accepted
+> 6. I suggested some validations in my answer to 2, let's discuss, maybe we should indeed place burden on  core rather than disable buttons and validate while typing on UI.
+> 7. The Keyboard - yes, the valid keys work, easy
+> 8. This is in line with what has been discussed, accepted.
+>
+>
+> I think I didn't quite understand your MVVM plumbing, we need to discuss it in more details please.
+> Logs - do we want to write our own logger instead of using something which is accepted in the industry and has been tested such as log4net or Serilog or the .NET native logger?
+>
+> Let's discuss the open problems 1 by 1. First: UI validations vs BL validations, 2nd MVVM plumbing, 3rd which logger do we use.
+
+### Assistant
+`[Tool: Bash → appended exchange 62 to transcript.md]`
+
+Agreed: three topics, one at a time. First, a short answer on point 4, because it affects point 1.
+
+**Point 4: precision 0.** Not quite "only integers". The library always calculates exactly, and only the *displayed* result is rounded. So `3/2` shows `2` (1.5 rounds away from zero), but `3/2*2` shows `3`, not `4`, because the rounding happens once, at the end. That ties into point 1: when you continue from the result, is the "current value" the displayed `2` or the exact `1.5`? I'll bring that up when we finalize point 1. It's a small question, and it doesn't block the validation topic.
+
+## Topic 1: validation in the UI or in the core
+
+The core already detects all four cases, with a precise message and position. So the question isn't *whether* they're caught, but whether the UI should also *prevent* some of them while typing. The core has to check everything anyway, since it can't trust its caller.
+
+Your four cases are of different kinds:
+
+| Case | Can the UI tell while typing? | What it would take |
+|---|---|---|
+| Second `.` in a number | Yes, from the current number alone | Look back from the end to the last non-digit: is there a `.`? A few lines. |
+| `)` with no `(` open | Yes, by counting | Allow `)` only while the `(` count is greater than the `)` count. A few lines. |
+| Unclosed `(` | No: while typing, an open `(` is normal (`2*(3+` is on its way to valid) | Only at `=`, which is exactly what the core does ("Expected ')' at the end of the expression") |
+| Overflow | No: only evaluating shows whether a result is too large | Only the core can do it |
+
+So only the first two are UI candidates. For those two, the UI wouldn't show an error. It would simply not accept the key, the way the Windows Calculator ignores a second `.`. With commands, that's nearly free: `InputCommand.CanExecute(".")` returns false, WPF grays out the `.` button by itself, and a keyboard `.` is ignored by the same check. You said you'd rather not disable buttons; the other option is to leave the button enabled and ignore the press. That's less clear for the user, though, since nothing happens and they don't see why.
+
+**The case against UI validation:** these two rules repeat a little of the grammar in a second place, which then has to be kept in step with the core and tested separately. Anything beyond these two would mean rewriting the parser in the ViewModel, which is what I warned about in point 6.
+
+**My recommendation:** the core stays the only authority, and it reports every error, including these four. The ViewModel adds just the two cheap rules, as "this key can't be valid here" through `CanExecute`, with a few tests. Nothing else is checked in the UI. If you'd rather keep the UI completely free of grammar, dropping the two rules is a fine choice too: the plan already says errors are shown as messages, and the core's error handling then gets visibly used.
+
+Noted for later, with point 1:
+- After an error, does only `C` continue (reset to 0), or can the user also fix the expression with `⌫`?
+- After `=`, what does a digit do: start a new calculation, or append to the result?
+
+This is in the transcript as exchange 62.
+
+For topic 1: the two cheap rules (second `.` and unmatched `)`) in the UI via `CanExecute` with everything else left to the core, or no validation in the UI at all?
+
+---
+
+# Exchange 63
+
+### User
+> Point 4 - of course, this is what I meant. 
+> Regarding topic 1: of course the BL catches the parsing exceptions. The question is exactly this: should we validate at the typing time. For instance, if we write a dot, should the dot be disabled until the number is finished? The question is weather this is easy to implement. Anyway, I accept your recommendation, if these 2 rules are cheap let's have them.
+
+### Assistant
+`[Tool: Bash → PLAN.md "GUI": the two typing-time rules; appended exchange 63 to transcript.md]`
+
+## Topic 1: decided
+Yes, it's easy, and it works exactly the way you describe: the dot is disabled until the number is finished. Both rules look only at the expression text:
+- **`.`** is allowed unless the trailing number already has a dot. Take the characters after the last operator or parenthesis and look for a `.` among them. After `2.5` it's disabled; after `2.5+` the trailing number is empty, so it's enabled again; `⌫` back to `2.` keeps it disabled, and back to `2` enables it.
+- **`)`** is allowed only while the expression has more `(` than `)`.
+
+Each rule is a few lines in a `CanInput(char)` method in the ViewModel, plus tests such as "`.` is refused after `2.5` and allowed after `2.5+`". The one piece that needs care is telling WPF to *ask again* whenever the expression changes, so the buttons gray out and come back at the right moment. That leads straight into topic 2. I added the decision to [PLAN.md](PLAN.md).
+
+## Topic 2: the MVVM plumbing
+**What it is.** In MVVM, the window (XAML) has no logic. It *binds* to the ViewModel:
+- A text binds to a property: `Text="{Binding Output}"`. When `Output` changes, the window has to be told, or it keeps showing the old text. The ViewModel tells it by raising the `PropertyChanged` event of the `INotifyPropertyChanged` interface.
+- A button binds to a command: `Command="{Binding InputCommand}" CommandParameter="7"`. A command is an object that implements `ICommand`: `Execute(parameter)` runs on a click, and `CanExecute(parameter)` says whether the button is enabled. When that answer may have changed, the command raises its `CanExecuteChanged` event, and WPF calls `CanExecute` again. That's how the `.` button gets grayed out.
+
+.NET defines these two interfaces but gives a ViewModel no ready-made classes for them. WPF's own `RoutedCommand` is tied to the visual tree, which we keep out of the ViewModel. So every MVVM app needs two small helpers, and that's what I called the "plumbing":
+- a base class that raises `PropertyChanged` when a property is set (usually `ObservableObject` with a `SetProperty` method);
+- a command class that wraps two delegates, "what to do" and "is it allowed" (usually `RelayCommand`).
+
+**Option A: write them ourselves,** about 40 lines. The ViewModel then looks like this:
+
+```csharp
+public sealed class CalculatorViewModel : ObservableObject
+{
+    private string _expression = "0";
+
+    public CalculatorViewModel()
+    {
+        InputCommand = new RelayCommand<string>(Input, CanInput);
+    }
+
+    public RelayCommand<string> InputCommand { get; }
+
+    public string Expression
+    {
+        get => _expression;
+        private set
+        {
+            if (SetProperty(ref _expression, value))
+            {
+                InputCommand.RaiseCanExecuteChanged();   // the '.' and ')' rules depend on it
+            }
+        }
+    }
+    ...
+}
+```
+
+**Option B: CommunityToolkit.Mvvm,** Microsoft's MVVM library (part of the .NET Community Toolkit). It's widely used and has its own tests. It provides exactly these two classes, plus source generators that write the repetitive parts at compile time:
+
+```csharp
+public sealed partial class CalculatorViewModel : ObservableObject
+{
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(InputCommand))]   // the '.' and ')' rules depend on it
+    private string _expression = "0";
+
+    [RelayCommand(CanExecute = nameof(CanInput))]          // generates InputCommand
+    private void Input(string key) { ... }
+    ...
+}
+```
+
+The trade-off:
+- **A** has no dependency, and every line is visible and ours, which also shows in the exam that we understand the mechanism. But it's code to write, review and test, and it's the same code thousands of projects already have.
+- **B** is the standard, tested solution, with less code in the ViewModel. It adds one package and one DLL to the ZIP (I'll measure the size; it has no further dependencies on .NET 10). The cost is that part of the code is generated, so `Expression` and `InputCommand` aren't written anywhere you can read them. They're visible only in the generated files.
+
+I recommended A in exchange 53 because it's small. Your point about logging, though (use what the industry has tested), applies here as well, and B is what most new WPF projects use today. I now lean to **B**, since the toolkit also handles the "ask `CanExecute` again" part cleanly with one attribute. Both are fine for the ViewModel tests, and neither uses WPF types.
+
+This is in the transcript as exchange 63.
+
+For topic 2: our own `ObservableObject` and `RelayCommand` (A), or CommunityToolkit.Mvvm (B)?
+
+---
+
+# Exchange 64
+
+### User
+> Ah, now I see what you mean. I would tend to prefer B because it is standard and is used in many WPF interfaces. That the code is generated - why is this a problem? Please tell me when do we need to read Expression and InputCommand? I didn't decide yet, don't take this message as go ahead with B.
+
+### Assistant
+`[Tool: Bash → appended exchange 64 to transcript.md]`
+
+Understood: still undecided, nothing done.
+
+You're right to push back: I overstated it. Day to day, you never need to read the generated code. It's the same five lines for every property (compare, set, raise `PropertyChanged`), written by a tool that thousands of projects use. Where it does show is in a few practical situations:
+
+1. **Finding things by name.** The XAML binds to `InputCommand`, but searching the source for "InputCommand" finds only the XAML. The command is generated from a method called `Input`, by a naming rule (method name + "Command"). Someone who doesn't know the toolkit, an examiner reading the ZIP for example, may not find where it comes from. In the IDE, "Go to definition" does jump to the generated file, so for us it's a non-issue.
+2. **Reviewing on GitHub.** Generated files live in `obj`, not in the repository, so a reviewer on GitHub sees only the attributes.
+3. **Adding logic when a property changes.** There's no setter of our own to put it in. The toolkit offers partial methods instead, such as `partial void OnExpressionChanged(string value)`, and you need to know they exist.
+4. **Debugging.** Stepping into a setter takes you into the generated file. That works, it's just a file you didn't write.
+
+The first two points mostly go away with the newer form of the toolkit. Since C# 13, it works on *partial properties*, so the property itself is declared in our code, and only its body is generated:
+
+```csharp
+[ObservableProperty]
+[NotifyCanExecuteChangedFor(nameof(InputCommand))]
+public partial string Expression { get; private set; } = "0";
+```
+
+`Expression` is then written in our source, with its type and its `private set`, and a search finds it. Only commands keep the naming rule: `[RelayCommand] private void Input(string key)` produces `InputCommand`. A one-line comment, or a sentence in the README, covers that.
+
+So the honest summary: generated code is not a real problem here. It's a small learning step for a reader who doesn't know the toolkit, and that's it. With partial properties, B has no real downside left besides the one package. If you choose B, I'd use the latest version of the toolkit and the partial-property form.
+
+This is in the transcript as exchange 64.
+
+For topic 2: CommunityToolkit.Mvvm (B), with partial properties, or our own classes (A)?
+
+---
+
+# Exchange 65
+
+### User
+> So, you mean it's a sort of vodou magic, this is the problem. But on the other hand this is standard and developers know it, let's still choose this way.
+
+### Assistant
+`[Tool: Bash → dotnet package search for the latest stable versions: CommunityToolkit.Mvvm 8.4.2, Serilog 4.4.2, Serilog.Extensions.Logging 11.0.1 (10.0.0 for .NET 10), Serilog.Sinks.File 8.0.0, NLog.Extensions.Logging 6.3.0]`
+
+`[Tool: Bash → in the scratch folder, three throwaway projects to measure what each choice adds to the output]`
+
+`[Tool: Bash → the first attempt failed: the probe projects were named "serilog" and "nlog", the same as the packages, and NuGet reported a dependency cycle (NU1108); renamed them and built again]`
+
+`[Tool: Bash → measured: CommunityToolkit.Mvvm 147 KB, one DLL; Serilog + Serilog.Sinks.File + Serilog.Extensions.Logging 10.0.0 with their dependencies 623 KB in nine DLLs (about 560 KB beyond what the GUI already ships); NLog with NLog.Extensions.Logging 1.4 MB]`
+
+`[Tool: Bash → deleted the probes; PLAN.md "GUI": the MVVM decision; appended exchange 65 to transcript.md]`
+
+## Topic 2: decided
+CommunityToolkit.Mvvm, with partial properties. "A bit of magic, but standard magic" is a fair summary. The latest version is 8.4.2: one DLL, 147 KB, no other dependencies. I added the decision to [PLAN.md](PLAN.md).
+
+## Topic 3: which logger
+You're right to question our own logger, and I'm changing my recommendation. A file logger looks like 40 lines, but the hard parts are exactly what a tested library has already solved: several threads writing at once, a file locked by another program, a log that grows forever (rolling files), encoding, and a logger that must never take the app down.
+
+First, one point about the ".NET native logger": `Microsoft.Extensions.Logging` is the *interface* we already use (`ILogger`, `ILoggerFactory`), plus a few built-in outputs: console, debugger, Windows Event Log and EventSource. **It has no file output.** For a window app with no console, the built-in choices are the debugger (seen only in Visual Studio) or the Event Log (seen in Event Viewer, awkward for an examiner). So for a file, the practical answer is one of the libraries that plug into it.
+
+The candidates, all of them behind our existing `CalculatorLogging.LoggerFactory`:
+
+| | What it adds to the output (measured) | Notes |
+|---|---|---|
+| **Serilog** + `Serilog.Sinks.File` + `Serilog.Extensions.Logging` | 9 DLLs, 623 KB (about 560 KB new) | The most common choice in modern .NET. Configured in a few lines of C#. Rolling files by day, a limit on how many files are kept. Never throws into the app. |
+| **NLog** + `NLog.Extensions.Logging` | 9 DLLs, 1.4 MB | Also widely used and mature. Usually configured with an `nlog.config` XML file. |
+| **log4net** | | The oldest of the three. Its bridge to `Microsoft.Extensions.Logging` is a third-party package, so it fits our `ILogger` setup least well. |
+| Our own `FileLogger` | nothing | No dependency, but all the hard parts above are on us. |
+
+All of them keep the per-class categories you asked for. Each line shows the class that wrote it, for example `[Calculator.Core.ExpressionEvaluator]`.
+
+**My recommendation: Serilog.** It plugs into what we already built, with no change to the library:
+
+```csharp
+// App.OnStartup: the only place that knows about Serilog.
+var serilog = new LoggerConfiguration()
+    .MinimumLevel.Information()
+    .WriteTo.File(LogFilePath, rollingInterval: RollingInterval.Day, retainedFileCountLimit: 7,
+        outputTemplate: "{Timestamp:yyyy-MM-dd HH:mm:ss.fff} [{Level:u3}] [{SourceContext}] {Message:lj}{NewLine}{Exception}")
+    .CreateLogger();
+CalculatorLogging.LoggerFactory = new SerilogLoggerFactory(serilog, dispose: true);
+```
+
+And in `OnExit`, `CalculatorLogging.LoggerFactory.Dispose()` writes out anything still buffered.
+
+One version detail: `Serilog.Extensions.Logging` 11.x brings `Microsoft.Extensions.Logging` 11, which is the extra-DLL problem from R7 in step 1. Version **10.0.0** matches .NET 10 and our Abstractions 10.0.16, so I'd pin that.
+
+The size is no concern: about 560 KB uncompressed, much less in the ZIP, against a 5 MB limit.
+
+Still open after this: where the file goes, next to the exe (`logs\`) or under `%LOCALAPPDATA%\Calculator\`. Then the two leftovers from point 1 (what a digit does after `=`, and whether `⌫` can fix an expression after an error).
+
+This is in the transcript as exchange 65.
+
+For topic 3: Serilog with a daily rolling file, or NLog?
+
+---
+
+# Exchange 66
+
+### User
+> I am better familiar with log4net but Serilog is good, too, of course. Does Serilog support scopes with context? We don't really need it for this app, though, just a question for me to know.
+
+### Assistant
+`[Tool: Bash → appended exchange 66 to transcript.md]`
+
+Yes, in two ways, and both cover what log4net's contexts do.
+
+**1. Serilog's own `LogContext`.** It's the counterpart of log4net's `ThreadContext.Properties` (key-value context) and of the NDC stack (`ThreadContext.Stacks["NDC"].Push(...)`):
+
+```csharp
+using (LogContext.PushProperty("Expression", expression))
+{
+    // Every line written in here, from any class, carries Expression=...
+}
+```
+
+It's turned on once in the configuration with `.Enrich.FromLogContext()`. The context lives in an `AsyncLocal`, so it follows `await` onto other threads, like log4net's `LogicalThreadContext`.
+
+**2. `ILogger.BeginScope` from Microsoft.Extensions.Logging,** which is what our code would use, since the library knows only the `ILogger` interface. With `SerilogLoggerFactory`, a scope becomes context properties as well:
+
+```csharp
+using (Logger.BeginScope("Evaluating {Expression}", expression))
+{
+    ...
+}
+```
+
+or with a dictionary, `BeginScope(new Dictionary<string, object> { ["RequestId"] = id })`. Scopes nest, like NDC: the outer and the inner scope's properties both appear, and a `Scope` property lists the scope messages in order. It needs the same `.Enrich.FromLogContext()`.
+
+To see the properties in a text file, the output template includes `{Properties}`, for example `... {Message:lj} {Properties:j}{NewLine}{Exception}`.
+
+**The bigger difference from log4net is structured logging.** In `Logger.LogInformation("The expression '{Expression}' could not be evaluated.", expression)`, log4net-style logging produces only text. Serilog keeps `Expression` as a named value alongside the text. With a JSON output (`Serilog.Formatting.Compact`) or a log server such as Seq, you can then filter "all lines where Expression contains '/0'" instead of searching strings. Our library already writes its messages as templates with `{Expression}`, so that would work with no change to the code.
+
+For this app, as you say, none of it is needed: one evaluation per click, one thread, and the expression is already in the message. Good to know it's there.
+
+Still open for the logs: the library choice (Serilog or NLog, with my recommendation Serilog) and where the file goes. After that, the two leftovers from point 1.
+
+This is in the transcript as exchange 66.
+
+---
+
+# Exchange 67
+
+### User
+> Cool, Serilog is therefore selected. What's the next?
+
+### Assistant
+`[Tool: Bash → PLAN.md "GUI": the logging decision; appended exchange 67 to transcript.md]`
+
+Serilog it is; it's in [PLAN.md](PLAN.md). Four small decisions are left, and then I can write the code. Each has my recommendation.
+
+**1. Where the log file goes.**
+- Next to the exe: `logs\calculator-gui-20261211.log` (Serilog adds the date for the daily file). Recommended: the examiner who unzips the app finds it right there. If the folder is read-only, Serilog quietly skips the writes and the app keeps working.
+- `%LOCALAPPDATA%\Calculator\logs\`: the Windows convention and always writable, but hidden from a casual look.
+
+**2. Starting state and typing over 0.** The display starts at `0`, as you said. A digit replaces that `0` (typing `7` gives `7`, not `07`). An operator continues from it (`+` gives `0+`), and so does `.` (`0.`).
+
+**3. After `=`.** The result stays displayed and becomes the current value. Then:
+- an operator continues from it: `5` then `*` gives `5*`;
+- a digit, `.` or `(` starts a new calculation, as in the Windows Calculator, since typing a number right after a result usually means "new calculation";
+- `C` resets to `0`.
+
+**3a. Which value continues: the displayed one or the exact one?** With 10 decimal places, `1/3` shows `0.3333333333`. If `*3` then continues from the displayed text, the result is `0.9999999999`. The Windows Calculator would show `1`, because it keeps the exact value hidden.
+- **Displayed (recommended):** the expression line reads `0.3333333333*3`, and that's exactly what's calculated. What you see is what you get, and it's simple.
+- **Exact:** the expression line would have to hold all 28 digits (`0.3333333333333333333333333333*3`) to stay honest, or show the short text while calculating with a hidden value. Either is long or surprising.
+
+**4. After an error.** The error message is shown, and the problem character is red. Then:
+- `C` resets to `0`, as you said;
+- `⌫` removes the last character and goes back to editing the expression, so a typo like `2+*3` can be fixed without retyping everything (recommended);
+- any other key also clears the error and appends to the expression.
+
+The alternative is that only `C` works after an error, which is simpler but less friendly.
+
+This is in the transcript as exchange 67.
+
+Do you accept these four recommendations, or do you want to change any of them?
+
+---
+
+# Exchange 68
+
+### User
+> All is accepted
+
+### Assistant
+`[Tool: Bash → PLAN.md "GUI": the behavior decisions (starting at 0, after '=', after an error, precision, keyboard, log file location)]`
+
+`[Tool: Bash → RootNamespace Calculator.Gui and Calculator.Gui.Tests; dotnet add package CommunityToolkit.Mvvm 8.4.2, Serilog.Extensions.Logging 10.0.0, Serilog.Sinks.File 8.0.0; read the template MainWindow, AssemblyInfo and .editorconfig]`
+
+`[Tool: Write src/calculator-gui/CalculatorViewModel.cs → partial properties with [ObservableProperty], commands Input/Evaluate/Clear/Backspace with [RelayCommand], the two typing-time checks in CanInput, the expression split in three parts for the red highlight]`
+
+`[Tool: Bash → fixed a muddled comment in CanInput; added a range check for DecimalPlaces (OnDecimalPlacesChanging); dotnet build of the GUI → 0 warnings]`
+
+`[Tool: Bash → App.xaml (ThemeMode="System", no StartupUri), App.xaml.cs (Serilog file log next to the exe, CalculatorLogging.LoggerFactory set first, handlers for unhandled exceptions, the window created in OnStartup), MainWindow.xaml.cs (typed characters forwarded to the commands)]`
+
+`[Tool: Bash → MainWindow.xaml: Fluent-based key styles, the two display lines, the precision dropdown, the 4×5 button grid, key bindings for Enter, Backspace and Esc; every typed character handled by the window. dotnet build → error CS0246 in the GUI guard test: it still named calculator_gui.App]`
+
+`[Tool: Bash → the guard test now uses typeof(App); dotnet build → 0 warnings, 0 errors]`
+
+`[Tool: Write tests/calculator-gui-tests/CalculatorViewModelTests.cs → 63 tests: starting state, typing over 0, evaluating, continuing after '=', clear and backspace, errors and the highlight, the two typing-time checks, precision, change notifications]`
+
+`[Tool: Bash → InternalsVisibleTo for the GUI tests (they use the end-of-expression marker constant); dotnet build → 0 warnings; dotnet test → 213 library tests and 65 GUI tests passed]`
+
+`[Tool: Bash → started calculator-gui.exe]`
+
+`[Tool: computer-use request_access → the calculator window; app_screenshot → the window in the Windows 11 light theme, 0 shown, ')' grayed out]`
+
+`[Tool: computer-use app_batch → clicking a WPF button in the background is not possible; request_full_control → approved by the user]`
+
+`[Tool: computer-use → typed and clicked 2+*3 Enter: "Expected a number or '(' at position 3." in red, the '*' red and underlined; Backspace twice and Enter on "2+": the message about the end and a red marker after '+'; 3 Enter: "2+3 =" above 5; Esc, 1/3=: 0.3333333333; precision dropdown set to 2 with the keyboard: 0.33; typing 5 with the dropdown focused started a new calculation and left the precision at 2; 5*(2+*3 Enter: error at position 6, screenshot saved; closed the window; release_full_control]`
+
+`[Tool: Bash → the process exited; read logs\calculator-gui-20261211.log next to the exe: start and close lines from Calculator.Gui.App, and three failed evaluations from Calculator.Core.ExpressionEvaluator, each with the ParserException and its stack trace; listed the DLLs in the output folder; git status]`
+
+`[Tool: Bash → appended exchange 68 to transcript.md]`
+
+The WPF client is written and works. The build has 0 warnings, and all tests pass: 213 library tests and 65 GUI tests. Nothing is committed; it's ready for your review.
+
+**What's new**
+- [CalculatorViewModel.cs](src/calculator-gui/CalculatorViewModel.cs): all the logic, with no WPF types. It uses CommunityToolkit.Mvvm with partial properties, so `Expression`, `History`, `ErrorMessage` and the others are declared in our code. Four commands: `InputCommand` (one for all 17 input keys, with the two typing-time checks in `CanInput`), `EvaluateCommand`, `ClearCommand` and `BackspaceCommand`. Since a command's `Execute` doesn't check `CanExecute` on its own, `Input` checks it again, and a test covers that.
+- [MainWindow.xaml](src/calculator-gui/MainWindow.xaml): the Fluent theme, the two display lines, the precision dropdown and the 4×5 grid. The buttons aren't focusable, so Enter never "clicks" the last button pressed. [MainWindow.xaml.cs](src/calculator-gui/MainWindow.xaml.cs) only forwards typed characters to the same commands. Enter, Backspace and Esc are key bindings.
+- [App.xaml.cs](src/calculator-gui/App.xaml.cs): sets up Serilog first, then the handlers for unhandled exceptions, then creates the window. `StartupUri` is gone, so the order is visible in the code.
+- [CalculatorViewModelTests.cs](tests/calculator-gui-tests/CalculatorViewModelTests.cs): 63 tests that press keys through the same commands as the buttons.
+
+**Checked in the running app.** I used full-screen control for a minute; WPF buttons can't be clicked in the background.
+- `2+*3` Enter shows "Expected a number or '(' at position 3." in red, with the `*` red and underlined.
+- `2+` shows the end-of-expression message, with a red marker after the `+`.
+- `⌫` fixes the expression, and `3` Enter shows `2+3 =` above `5`.
+- `1/3` shows `0.3333333333`; switching the dropdown to 2 changes it to `0.33` without evaluating again.
+- Typing a digit while the dropdown has focus goes to the calculator, not the dropdown.
+- `)` is grayed out whenever no `(` is open.
+
+The log file `logs\calculator-gui-20261211.log` next to the exe has each failed evaluation under `[Calculator.Core.ExpressionEvaluator]`, with the exception and its stack trace, and the start and close lines under `[Calculator.Gui.App]`.
+
+**Three things to look at in your review:**
+1. **The layout of the two lines differs a little from my sketch in exchange 53,** and follows the Windows Calculator instead. The large line shows what you type, and after `=`, the result. The small line above shows `2+3 =` after a result, or the error message in red. With the sketch's layout, the large line would have been empty while typing.
+2. **`⌫` right after a result edits the result** (`1.5` becomes `1.`). We hadn't decided this case; it follows "the result is the current value".
+3. **The operator keys are only slightly darker than the digit keys** in the light theme. That's the Fluent theme's own secondary color, and it's close to the Windows Calculator. A stronger contrast is one line in the style.
+
+The GUI's output now has 12 DLLs, 9 of them from Serilog and the toolkit; I'll measure the ZIP in step 4. The logging change from exchanges 54–59 and the step 2 work are both uncommitted, and they can go into one commit after your review.
+
+This is in the transcript as exchange 68.
+
+---
+
+# Exchange 69
+
+### User
+> OK, I will review the code, then test manually.
+
+### Assistant
+`[Tool: Bash → appended exchange 69 to transcript.md]`
+
+Sounds good. As in step 1, I'll record each comment in REVIEW.md, under "Step 2: WPF client", with my answer and what we agree, and apply them all in one batch when you say the review is done.
+
+To run the app for the manual test, from the repository folder:
+
+```powershell
+dotnet run --project src\calculator-gui
+```
+
+The log goes to `src\calculator-gui\bin\Debug\net10.0-windows\logs\`. It already has the lines from my test run.
+
+This is in the transcript as exchange 69.
+
+---
+
+# Exchange 70
+
+### User
+> 'System.Windows.Application.ThemeMode()' is for evaluation purposes only and is subject to change or removal in future updates. Suppress this diagnostic to proceed.
+>
+>
+> ```
+> History = ""
+> ```
+>
+> I prefer string.Empty
+>
+>
+> ```
+> private static bool IsInputCharacter(char c) => char.IsAsciiDigit(c) || c == '.' || c == '(' || c == ')' || Operators.Contains(c);
+> ```
+>
+> I prefer:
+>
+> private static bool IsInputCharacter(char c) => 
+>       char.IsAsciiDigit(c) || 
+>       c == '.' || 
+>       c == '(' || 
+>       c == ')' || 
+>       Operators.Contains(c);
+>
+> Here and elsewhere please. Also while (start > 0 && (char.IsAsciiDigit(expression[start - 1]) || expression[start - 1] == '.')) and other places. Let's all conditions in their own lines so they'd be easier to grasp.
+>
+> I don't think I have real substantial comments, everything is alright IMO. I don't think we need a review by the Fable. Let's just address my comments and then I will start running manual tests.
+
+### Assistant
+`[Tool: Bash → dotnet build --no-incremental: no WPF0001 on the command line; listed every "" and every condition with && or || in src and tests]`
+
+`[Tool: Bash → REVIEW.md: new section "Step 2: developer's review" with comments 14 (WPF0001), 15 (string.Empty) and 16 (one condition per line), and the note that no independent reviewer runs for step 2]`
+
+`[Tool: Bash → applied the three comments: NoWarn WPF0001 with a comment in calculator-gui.csproj and the App.xaml comment updated; string.Empty in CalculatorViewModel.cs, the GUI tests, SyntaxErrorTests and TokenizerTests; one condition per line in CalculatorViewModel.cs (with a new IsNumberCharacter), ExpressionEvaluator.cs, Tokenizer.cs and SyntaxErrorTests.cs]`
+
+`[Tool: Bash → dotnet build → 0 warnings, 0 errors; dotnet test → 213 + 65 passed; listed the "is A or B" patterns]`
+
+`[Tool: Bash → appended exchange 70 to transcript.md]`
+
+I recorded your three comments in [REVIEW.md](REVIEW.md) as 14–16, with a note that step 2 gets no Fable review, and applied them. The build has 0 warnings, and all tests pass: 213 library tests and 65 GUI tests.
+
+**14. WPF0001.** The command-line build doesn't report it; I checked again with a full rebuild. The IDE analyzes the XAML on its own, and that's where you saw it, as an error. Since we chose the experimental `ThemeMode` knowingly, I suppressed WPF0001 for the GUI project, in [calculator-gui.csproj](src/calculator-gui/calculator-gui.csproj), with a comment explaining why. I can't open your IDE, so please confirm that the error is gone there.
+
+**15. `string.Empty`.** It's now used everywhere in the C# code, the tests included. The one exception is `[InlineData("")]`: an attribute needs a constant, and `string.Empty` isn't one.
+
+**16. One condition per line.** Done in the ViewModel, the library (`ExpressionEvaluator`, `Tokenizer`) and one test. In `TrailingNumber`, the `while` had one condition nested inside another. I moved the inner part into a small method, so each line is one plain condition:
+
+```csharp
+while (start > 0 &&
+       IsNumberCharacter(expression[start - 1]))
+```
+
+`IsInputCharacter` now starts with `IsNumberCharacter(c) ||`, followed by `(`, `)` and the operators, one per line.
+
+I left the pattern form `Current.Kind is TokenKind.Plus or TokenKind.Minus` on one line, in three places in the parser. It's a single test of a single value against two constants, not two conditions. Tell me if you'd like it split too.
+
+The app is ready for your manual test:
+
+```powershell
+dotnet run --project src\calculator-gui
+```
+
+This is in the transcript as exchange 70.
+
+---
+
+# Exchange 71
+
+### User
+> There's a warning about redundant base class in the partial class declaration: Base type 'Window' is already specified in other parts
+>
+> Honestly I think it's alright, why won't we just see from any part that the class inherits from Window? Let's suppress the warning.
+
+### Assistant
+`[Tool: Bash → REVIEW.md: comment 17; .editorconfig: resharper_redundant_extends_list_entry_highlighting = none under [*.cs], with a comment]`
+
+`[Tool: Bash → dotnet build → 0 warnings, 0 errors; appended exchange 71 to transcript.md]`
+
+Agreed, and done. It's recorded as comment 17 in [REVIEW.md](REVIEW.md).
+
+The warning comes from Rider, not the compiler. Its inspection `RedundantExtendsListEntry` sees that the part of `MainWindow` generated from the XAML already names `Window`. I turned it off in [.editorconfig](.editorconfig), which Rider reads, with a comment:
+
+```ini
+resharper_redundant_extends_list_entry_highlighting = none
+```
+
+It also covers `App : Application`, which is in the same situation. The command-line build is unchanged: 0 warnings. Rider may need a moment, or a reopened file, to pick up the change.
+
+This is in the transcript as exchange 71.
+
+---
+
+# Exchange 72
+
+### User
+> Cool, I tested the sanity and ran the tests, they are green. Let's list now what we send. We should send the ZIP and the PDF of the questionnaire alongside the ZIP, right?
+
+### Assistant
+`[Tool: Browser navigate → https://ai-course-premium-exam.vercel.app/; get_page_text → the exam page in Hebrew: the questionnaire, the task, what to submit, how it's graded, how to send it]`
+
+`[Tool: Bash → appended exchange 72 to transcript.md]`
+
+I re-read the exam page to be sure, and it says both things:
+- Above the questionnaire: fill it in, click "Save as PDF", and attach the file to the email that carries the ZIP. That's "alongside".
+- At the very end: the deliverable is a single ZIP file with everything, *including* the filled-in form. That's "inside".
+
+So the safe answer is both: the PDF goes inside the ZIP **and** is attached to the email next to it. It costs nothing, and either reading of the page is satisfied.
+
+**The email**
+- To: aiem@hackeru.co.il
+- Attached: the ZIP (at most 5 MB) and the questionnaire PDF.
+
+**Inside the ZIP.** The page asks for three parts, plus the form:
+1. **The app and the tests:** the code, the tests and how to run them. For us that's `src/`, `tests/`, `calculator.slnx`, `Directory.Build.props` and `.editorconfig`. Our own PLAN adds the binaries: the published app in `dist/` and the test DLLs. The page doesn't require binaries, but they let the examiner run the calculator without building it.
+2. **`README.md`:** what was built, how to build, run and test it, and how AI was used (step 3).
+3. **`transcript.md`:** the page wants a single text file with all the prompts and the model's answers, from start to end. Ours is one file covering both sessions.
+4. **The questionnaire PDF.**
+5. **Extras that show the process:** `PLAN.md` (the design and the decisions) and `REVIEW.md` (every review comment and what was agreed). The page grades clear prompts, iterations based on feedback, and checking the model's output, and REVIEW.md documents exactly that.
+
+**Left out:** `bin/` and `obj/` (build output, rebuilt anyway), `.git`, the `logs` folder, and `NEXT-SESSION.md`, which is a working note between sessions. It is mentioned in the transcript, though, so we could include it if you want the full picture.
+
+One point about "from start to end": the transcript can only contain the exchanges before the ZIP is built. I'll make packaging the last step, so that only the final exchange (sending) is missing.
+
+What's still to do:
+- Commit and push step 2: the static loggers, the WPF client, the GUI tests and review comments 13–17.
+- Step 3: the README.
+- Step 4: the package. That means `dotnet publish` into `dist/`, the test DLLs, building the ZIP, and checking it's under 5 MB.
+- Yours: fill in the questionnaire and save it as a PDF, so I can put it in the ZIP.
+
+This is in the transcript as exchange 72.
+
+Should I commit and push step 2 now, and then start on the README?

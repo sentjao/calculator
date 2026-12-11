@@ -1,12 +1,115 @@
-﻿<Window x:Class="calculator_gui.MainWindow"
+<Window x:Class="Calculator.Gui.MainWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
-        xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
-        xmlns:local="clr-namespace:calculator_gui"
-        mc:Ignorable="d"
-        Title="MainWindow" Height="450" Width="800">
-    <Grid>
+        Title="Calculator"
+        Width="320" Height="540" MinWidth="280" MinHeight="460"
+        WindowStartupLocation="CenterScreen"
+        PreviewTextInput="OnPreviewTextInput">
 
+    <Window.InputBindings>
+        <KeyBinding Key="Return" Command="{Binding EvaluateCommand}" />
+        <KeyBinding Key="Back" Command="{Binding BackspaceCommand}" />
+        <KeyBinding Key="Escape" Command="{Binding ClearCommand}" />
+    </Window.InputBindings>
+
+    <Window.Resources>
+        <!-- All keys: based on the Fluent button. Not focusable, so Enter and Space never
+             "click" the last button pressed; the keyboard goes to the window. -->
+        <Style x:Key="KeyButton" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+            <Setter Property="Focusable" Value="False" />
+            <Setter Property="HorizontalAlignment" Value="Stretch" />
+            <Setter Property="VerticalAlignment" Value="Stretch" />
+            <Setter Property="Margin" Value="2" />
+            <Setter Property="FontSize" Value="18" />
+            <Setter Property="Command" Value="{Binding InputCommand}" />
+        </Style>
+
+        <!-- Digits and '.': the lighter keys, as in the Windows Calculator. -->
+        <Style x:Key="DigitButton" TargetType="Button" BasedOn="{StaticResource KeyButton}">
+            <Setter Property="FontWeight" Value="SemiBold" />
+        </Style>
+
+        <!-- Operators, parentheses, C and the backspace key: the darker ones. -->
+        <Style x:Key="OperatorButton" TargetType="Button" BasedOn="{StaticResource KeyButton}">
+            <Setter Property="Background" Value="{DynamicResource ControlFillColorSecondaryBrush}" />
+        </Style>
+
+        <!-- '=': filled with the Windows accent color. -->
+        <Style x:Key="EqualsButton" TargetType="Button" BasedOn="{StaticResource AccentButtonStyle}">
+            <Setter Property="Focusable" Value="False" />
+            <Setter Property="HorizontalAlignment" Value="Stretch" />
+            <Setter Property="VerticalAlignment" Value="Stretch" />
+            <Setter Property="Margin" Value="2" />
+            <Setter Property="FontSize" Value="20" />
+        </Style>
+    </Window.Resources>
+
+    <Grid Margin="8">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <!-- Small line: the evaluated expression ("2+3 ="), or the error message in red. -->
+        <TextBlock Grid.Row="0" Margin="8,4" MinHeight="40" FontSize="14"
+                   TextAlignment="Right" TextWrapping="Wrap" VerticalAlignment="Bottom">
+            <TextBlock.Style>
+                <Style TargetType="TextBlock">
+                    <Setter Property="Text" Value="{Binding History}" />
+                    <Setter Property="Foreground" Value="{DynamicResource TextFillColorSecondaryBrush}" />
+                    <Style.Triggers>
+                        <DataTrigger Binding="{Binding HasError}" Value="True">
+                            <Setter Property="Text" Value="{Binding ErrorMessage}" />
+                            <Setter Property="Foreground" Value="{DynamicResource SystemFillColorCriticalBrush}" />
+                        </DataTrigger>
+                    </Style.Triggers>
+                </Style>
+            </TextBlock.Style>
+        </TextBlock>
+
+        <!-- Large line: what is typed, or the result. A long expression shrinks to fit. On an
+             error, the problem character is red and underlined. The three Runs stay on one
+             line: a line break between them would add spaces to the text. -->
+        <Viewbox Grid.Row="1" Height="64" Margin="8,0" HorizontalAlignment="Right" StretchDirection="DownOnly">
+            <TextBlock FontSize="44" FontWeight="SemiBold"><Run Text="{Binding ExpressionBeforeError, Mode=OneWay}" /><Run Text="{Binding ErrorText, Mode=OneWay}" Foreground="{DynamicResource SystemFillColorCriticalBrush}" TextDecorations="Underline" /><Run Text="{Binding ExpressionAfterError, Mode=OneWay}" /></TextBlock>
+        </Viewbox>
+
+        <StackPanel Grid.Row="2" Margin="8,8,8,8" Orientation="Horizontal" HorizontalAlignment="Right">
+            <TextBlock Text="Decimal places" VerticalAlignment="Center" Margin="0,0,8,0"
+                       Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+            <ComboBox Width="80" ItemsSource="{Binding DecimalPlacesOptions}" SelectedItem="{Binding DecimalPlaces}"
+                      AutomationProperties.Name="Decimal places" />
+        </StackPanel>
+
+        <UniformGrid Grid.Row="3" Rows="5" Columns="4">
+            <Button Content="C" Style="{StaticResource OperatorButton}" Command="{Binding ClearCommand}"
+                    AutomationProperties.Name="Clear" />
+            <Button Content="⌫" Style="{StaticResource OperatorButton}" Command="{Binding BackspaceCommand}"
+                    AutomationProperties.Name="Backspace" />
+            <Button Content="(" Style="{StaticResource OperatorButton}" CommandParameter="(" />
+            <Button Content=")" Style="{StaticResource OperatorButton}" CommandParameter=")" />
+
+            <Button Content="7" Style="{StaticResource DigitButton}" CommandParameter="7" />
+            <Button Content="8" Style="{StaticResource DigitButton}" CommandParameter="8" />
+            <Button Content="9" Style="{StaticResource DigitButton}" CommandParameter="9" />
+            <Button Content="/" Style="{StaticResource OperatorButton}" CommandParameter="/" />
+
+            <Button Content="4" Style="{StaticResource DigitButton}" CommandParameter="4" />
+            <Button Content="5" Style="{StaticResource DigitButton}" CommandParameter="5" />
+            <Button Content="6" Style="{StaticResource DigitButton}" CommandParameter="6" />
+            <Button Content="*" Style="{StaticResource OperatorButton}" CommandParameter="*" />
+
+            <Button Content="1" Style="{StaticResource DigitButton}" CommandParameter="1" />
+            <Button Content="2" Style="{StaticResource DigitButton}" CommandParameter="2" />
+            <Button Content="3" Style="{StaticResource DigitButton}" CommandParameter="3" />
+            <Button Content="-" Style="{StaticResource OperatorButton}" CommandParameter="-" />
+
+            <Button Content="0" Style="{StaticResource DigitButton}" CommandParameter="0" />
+            <Button Content="." Style="{StaticResource DigitButton}" CommandParameter="." />
+            <Button Content="=" Style="{StaticResource EqualsButton}" Command="{Binding EvaluateCommand}" />
+            <Button Content="+" Style="{StaticResource OperatorButton}" CommandParameter="+" />
+        </UniformGrid>
     </Grid>
 </Window>

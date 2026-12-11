@@ -16,7 +16,7 @@ public class SyntaxErrorTests
     [Fact]
     public void An_empty_expression_is_an_error()
     {
-        var ex = Fails("");
+        var ex = Fails(string.Empty);
         Assert.Equal(0, ex.Position);
         Assert.Equal("The expression is empty.", ex.Message);
     }
@@ -204,6 +204,9 @@ public class SyntaxErrorTests
         thread.Start();
         thread.Join();
 
-        Assert.True(value == 1m || error is ClientException, $"Got value {value}, error {error}");
+        Assert.True(
+            value == 1m ||
+            error is ClientException,
+            $"Got value {value}, error {error}");
     }
 }
