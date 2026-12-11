@@ -26,8 +26,9 @@ built with an AI assistant (Claude Code). A shared library with a WPF desktop cl
 The library evaluates an expression string in two stages.
 
 1. **Tokenizer:** cuts the string into tokens: numbers, `+ - * /`, `(`, `)` and an end marker.
-2. **Parser:** one function per grammar rule. Each function consumes tokens and returns a
-   `decimal`, so the expression is evaluated while it's parsed.
+2. **Evaluator** (`ExpressionEvaluator`): a parser with one function per grammar rule. Each
+   function consumes tokens and returns a `decimal`, so the expression is evaluated while
+   it's parsed.
 
 ```
 expression = term { ("+" | "-") term }
@@ -50,17 +51,38 @@ are ruled out, since building the parser is the point of the task.
 
 ## Rules and errors
 - **Numbers:** digits with at most one decimal point; `.2` and `5.` are valid, `1.2.3`
-  is an error. The decimal point is always `.`, independent of the Windows language
-  settings. No exponents.
+  is an error ("Invalid number '1.2.3'", reported at the number's start). The decimal point
+  is always `.`, independent of the Windows language settings. No exponents.
 - **Characters:** only digits, `.`, `+ - * /`, `(` and `)`. Anything else, including a
   space, is an error (input comes only from the GUI buttons).
-- **Syntax errors** (dangling operator, missing number, unbalanced parentheses, leftover
-  input, invalid number) throw `ExpressionSyntaxException` with the position of the problem.
-- **Division by zero** throws `DivideByZeroException`, including when the divisor is the
-  result of a group: `5/(2-2)`.
-- **Overflow** throws `OverflowException`, both for a result too large for `decimal` and
-  for a number too long to read.
-- **Number type:** `decimal`, so `0.1 + 0.2` is exactly `0.3`.
+- **Errors inside the library** throw the internal `ParserException`, which carries the
+  position of the problem: syntax errors (dangling operator, missing number, unbalanced
+  parentheses, leftover input, invalid number), division by zero (including when the
+  divisor is the result of a group: `5/(2-2)`), and overflow (a result too large for
+  `decimal` or a number too large to read). Where .NET throws first (`FormatException` and
+  `OverflowException` from `decimal.Parse`, `OverflowException` from arithmetic), the
+  original is wrapped as the inner exception.
+- **The client sees only `ClientException`:** `Evaluate` catches every exception, logs the
+  original (the exception object, never just its message), and throws a `ClientException`
+  holding only the message for the user and the position. Unexpected errors (bugs, a null
+  expression) become "An unexpected error occurred." with no position. The client never
+  sees internal exceptions, types or messages; a `ClientException`'s own stack trace starts
+  at the handler that throws it. A logger that throws is ignored, so it can't replace the
+  `ClientException`.
+- **Which error is reported:** the whole expression is tokenized before parsing, so an
+  invalid character or number is reported even when a syntax error comes earlier
+  (`2**3+1..2` reports `1..2`).
+- **Nesting:** at most 100 nested parentheses and signs, plus a check of the free stack, so
+  deep input is an error, never a stack overflow.
+- **Logging:** `Microsoft.Extensions.Logging.Abstractions`. The logger is passed to the
+  `ExpressionEvaluator` constructor; no DI container.
+- **One evaluator per expression:** `new ExpressionEvaluator(expression, logger).Evaluate()`.
+  The result is computed once and cached in a `Lazy<decimal>`: a second call returns the same
+  value, or throws the same `ClientException`, without parsing or logging again. This also
+  makes the class thread-safe.
+- **Number type:** `decimal`, so `0.1 + 0.2` is exactly `0.3`. It keeps 28-29 significant
+  digits: a longer fraction is rounded, and a non-zero value too small for `decimal` becomes
+  0, so dividing by it is a division by zero (to be explained in the README).
 - **Precision:** results are rounded to a configurable number of decimal places, 0 to 20,
   set from the GUI (default 10). Rounding is half away from zero (`0.125` → `0.13` at 2
   places), not .NET's default banker's rounding. Trailing zeros are dropped (`2.30` → `2.3`).

@@ -747,3 +747,1132 @@ A few details in it are my additions, so please check them:
 It's still not committed. This exchange is in the transcript as exchange 15.
 
 Should I commit the plan and start step 1, the parser?
+
+---
+
+# Exchange 16 (interrupted by the user)
+
+### User
+> Yes, commit and start
+
+### Assistant
+`[Tool: PowerShell "git add -A; git commit ...; git push" → commit d065702 "Add development plan and drop the console client" (PLAN.md, console project removal, transcript through exchange 15), pushed to origin/main]`
+
+Committed and pushed (`d065702`). Now the library: namespaces and template cleanup first.
+
+`[Tool: Read src/calculator/calculator.csproj; Read tests/calculator-tests/calculator-tests.csproj]`
+
+`[Tool: Edit calculator.csproj → RootNamespace Calculator.Core; InternalsVisibleTo calculator-tests]`
+
+`[Tool: Edit calculator-tests.csproj → RootNamespace Calculator.Tests]`
+
+`[Tool: PowerShell, showed and deleted src/calculator/Class1.cs and tests/calculator-tests/UnitTest1.cs → both were empty template classes]`
+
+Placeholders were empty templates, now removed. Writing the library code.
+
+`[Tool: Write src/calculator/Token.cs → TokenKind enum and Token record (kind, position, value)]`
+
+`[Tool: Write src/calculator/ExpressionSyntaxException.cs → public exception with a zero-based Position]`
+
+`[Tool: Write src/calculator/Tokenizer.cs → splits the string into tokens; errors for unknown characters, more than one decimal point, a lone '.'; OverflowException for numbers too large; invariant culture]`
+
+`[Tool: Write src/calculator/Parser.cs → recursive-descent parser evaluating while parsing; division-by-zero check; overflow wrapped with a position; leftover-input check; nesting limit of 200]`
+
+`[Tool: Write src/calculator/ExpressionEvaluator.cs → public Evaluate(string); null and empty checks]`
+
+`[Tool: Write src/calculator/ResultFormatter.cs → Round and Format: 0–20 decimal places, default 10, half away from zero, no trailing zeros, no "-0", invariant culture]`
+
+`[Tool: PowerShell "dotnet build src/calculator" → build succeeded, 0 warnings, 0 errors]`
+
+Library builds cleanly. Now the tests, one file per area from the plan.
+
+`[Tool: Write tests: TestHelpers.cs, NumberTests.cs, PrecedenceTests.cs, AssociativityTests.cs, UnarySignTests.cs, SyntaxErrorTests.cs, DivisionByZeroTests.cs, OverflowTests.cs, ResultFormatterTests.cs, TokenizerTests.cs]`
+
+`[Tool: Edit OverflowTests.cs → before the first run, replaced an assertion that decimal.MaxValue/2 equals 39614081257132168796771975167.5: that value has 30 significant digits, more than decimal can hold, so the expectation was wrong. Replaced with Max*1 and Max/1]`
+
+`[Tool: PowerShell "dotnet build; dotnet test tests/calculator-tests" → build succeeded, 0 warnings; 150 passed, 0 failed]`
+
+All 150 tests pass on the first run. A first-run pass can also mean the tests don't check enough, so I'll plant the classic bug from our discussion (right-to-left `+`/`-`) and confirm the tests catch it.
+
+`[Tool: Edit Parser.cs → MUTATION for testing the tests: ParseExpression made right-associative (recursion instead of the loop)]`
+
+`[Tool: PowerShell "dotnet test tests/calculator-tests" → 4 failed, 146 passed. Failed: "8-3-2", "10-5+2", "1-1-1-1" (associativity tests) and Results_close_to_the_limit_still_work ("Max-1+1" became Max-(1+1))]`
+
+`[The user interrupted the session here, with the planted bug still in Parser.cs.]`
+
+---
+
+# Exchange 17
+
+### User
+> Wait. Can you please not to push all but to let me review first? Just right the code, this is not a huge code I guess, and before you commit-push let me see please.
+
+### Assistant
+Understood. Nothing from step 1 has been committed or pushed. First I'll undo the bug I planted for the test check, so the code is back to its correct state.
+
+`[Tool: Edit Parser.cs → reverted the mutation: ParseExpression uses the loop again]`
+
+`[Tool: PowerShell "dotnet build; dotnet test; git status --short" → build succeeded, 0 warnings; calculator-tests 150 passed, calculator-gui-tests 1 passed; all step 1 changes uncommitted]`
+
+Back to correct: 150 of 150 pass, and all of step 1 is uncommitted. Saving your review preference so I keep to it:
+
+`[Tool: Write memory/review-before-commit.md → rule: never commit or push until the user has reviewed the change and said to commit]`
+
+`[Tool: Read memory/MEMORY.md]`
+
+`[Tool: Edit memory/review-before-commit.md → corrected the note: it first said I had been "heading toward committing" step 1, which wasn't accurate; my task list for step 1 had no commit in it]`
+
+`[Tool: Edit memory/MEMORY.md → added a pointer to the new note]`
+
+`[Tool: PowerShell, counted lines in the library and test files → library 351 lines in 6 files]`
+
+`[Tool: Edit transcript.md → appended exchanges 16 and 17]`
+
+Nothing from step 1 is committed or pushed. The only commit today was the plan, which you approved with "commit and start". From now on, every step ends uncommitted until you've reviewed it and told me to commit. I saved that as a standing rule in my memory.
+
+**Where things stand:** the code is written, the build has 0 warnings, and all 150 library tests pass. Before you stopped me, I had planted a deliberate bug to check that the tests catch it: I made `+` and `-` work right to left. 4 tests failed, as they should (`8-3-2`, `10-5+2`, `1-1-1-1`, and an overflow test that relies on left-to-right order). I've reverted it, so the code you'll review is the correct version.
+
+**Library** (`src/calculator`, about 350 lines including comments):
+- [Tokenizer.cs](src/calculator/Tokenizer.cs): splits the string into tokens. Catches `1.2.3`, a lone `.`, unknown characters, and numbers too large for `decimal`.
+- [Parser.cs](src/calculator/Parser.cs): the recursive-descent parser, one method per grammar rule. Handles division by zero, overflow and leftover input.
+- [ExpressionEvaluator.cs](src/calculator/ExpressionEvaluator.cs): the public entry point, `Evaluate(string)`.
+- [ResultFormatter.cs](src/calculator/ResultFormatter.cs): rounding (half away from zero, 0–20 places, default 10) and display text.
+- [ExpressionSyntaxException.cs](src/calculator/ExpressionSyntaxException.cs) and [Token.cs](src/calculator/Token.cs): small supporting types.
+
+**Tests** (`tests/calculator-tests`), one file per area: [NumberTests](tests/calculator-tests/NumberTests.cs), [PrecedenceTests](tests/calculator-tests/PrecedenceTests.cs), [AssociativityTests](tests/calculator-tests/AssociativityTests.cs), [UnarySignTests](tests/calculator-tests/UnarySignTests.cs), [SyntaxErrorTests](tests/calculator-tests/SyntaxErrorTests.cs), [DivisionByZeroTests](tests/calculator-tests/DivisionByZeroTests.cs), [OverflowTests](tests/calculator-tests/OverflowTests.cs), [ResultFormatterTests](tests/calculator-tests/ResultFormatterTests.cs) and [TokenizerTests](tests/calculator-tests/TokenizerTests.cs), plus [TestHelpers](tests/calculator-tests/TestHelpers.cs).
+
+The template's `Class1.cs` and `UnitTest1.cs` are deleted. The two project files now set the namespaces (`Calculator.Core`, `Calculator.Tests`) and let the tests see the internal tokenizer.
+
+**Three things I added that weren't in the plan, worth a look:**
+- **A nesting limit of 200** for parentheses and repeated signs. Very deep nesting would overflow the stack, and in .NET that kills the process and can't be caught. With the limit, it's a normal error.
+- **Error positions:** `ExpressionSyntaxException.Position` is 0-based (an index into the string), but messages use 1-based positions ("at position 3"), which read better for people. An error at the end says "at the end of the expression".
+- **Extra decimal places in a number are rounded, not rejected:** a number with 35 decimal places keeps 28, which is all `decimal` can hold.
+
+I also fixed one of my own test mistakes before the first run: a test expected `decimal.MaxValue / 2` to end in `.5`, but that needs 30 significant digits, more than `decimal` holds. The transcript notes it.
+
+This is all in the transcript as exchanges 16 and 17, including the interruption.
+
+After your review, should I commit and push step 1, or make changes first?
+
+---
+
+# Exchange 18 (interrupted by the user)
+
+### User
+> My first comment (since we work without PRs, I will comment here): why do we need ExpressionEvaluator? In my opinion, this is just a redundant class which does nothing, just checks the expression is not empty and then calls Parser. Can we just have one class, either evaluator or parser? Or do you have reasons to separate these two?
+
+### Assistant
+`[Tool: Write src/calculator/ExpressionEvaluator.cs → rewrote it as one class containing the whole parser (Parser.cs not yet deleted, tests not yet updated)]`
+
+`[The user interrupted the session here.]`
+
+---
+
+# Exchange 19
+
+### User
+> Please don't re-write yet. If you're agree that these classes should be merged to one, just write it somewhere please. I will read the code and if I have more comments, we'll discuss them, and then you will write them in one batch, I believe it would be less prodigal of tokens.
+
+### Assistant
+Stopping. I'll put `ExpressionEvaluator.cs` back as it was, so you review the original code, and note the agreed change in a review file.
+
+`[Tool: Write src/calculator/ExpressionEvaluator.cs → restored the original version (thin public class calling Tokenizer and Parser)]`
+
+`[Tool: PowerShell "dotnet build; dotnet test tests/calculator-tests" → build succeeded, 0 warnings; 150 passed]`
+
+`[Tool: Write REVIEW.md → review notes file with comment 1: the comment, the answer, the agreed change, status "to apply"]`
+
+`[Tool: Edit memory/review-before-commit.md and memory/MEMORY.md → added the rule: during a review, record comments in REVIEW.md and apply them in one batch]`
+
+`[Tool: Edit transcript.md → appended exchanges 18 and 19]`
+
+Done, and nothing else is changed.
+
+- **Code restored:** `ExpressionEvaluator.cs` is back to the version you were reviewing. The build passes and all 150 tests still pass. I had rewritten it before your message arrived; that's undone now and noted in the transcript.
+- **Agreed, so noted:** I started [REVIEW.md](REVIEW.md) with your comment, my answer and the agreed change. In short: merge `Parser` into `ExpressionEvaluator`, delete `Parser.cs`, and keep `Tokenizer` separate because it has its own job and its own tests.
+
+I'll add each of your next comments to REVIEW.md the same way, and apply them all in one batch when you say the review is done. I saved that as a rule in my memory too. REVIEW.md can also go in the ZIP as a record of the review, if you like.
+
+This is in the transcript as exchanges 18 and 19.
+
+---
+
+# Exchange 20
+
+### User
+> I prefer var declaration. I know, just the matter of taste but still add this please to the Review.md
+
+### Assistant
+`[Tool: Edit REVIEW.md → added comment 2: use var for all local variables, plus an .editorconfig that prefers var; status "to apply"]`
+
+`[Tool: Edit transcript.md → appended exchange 20]`
+
+Added to [REVIEW.md](REVIEW.md) as comment 2: use `var` for all local variables, in the library and the tests. I also noted adding an `.editorconfig` that makes `var` the preferred style, so the IDE flags explicit types and the GUI code in step 2 follows the same rule. If you'd rather skip the `.editorconfig`, say so and I'll drop it from the note.
+
+No code changed. This is in the transcript as exchange 20.
+
+---
+
+# Exchange 21
+
+### User
+> I am trying to simplify the tokenizer. Can we do something like this: to get rid of ReadNumber method, to replace the main loop of Tokenize: to introduce simple foreach instead of while; to have some string numberStr which is initialized to string.Empty, then in the switch if the char is ascii digit or dot, numberStr += c; kind = TokenKind.Number; then after the switch:
+> ```
+> if (kind !=TokenKind.Number)
+> {
+>       if (numberStr != string.Empty) //This is from the previous iterations
+>       {
+>           if (double.TryParse(numberStr, out var num)
+>           {
+>               tokens.Add(new Token(TokenKind.Number, num);
+>            }
+>           token.Add(kind);
+>       }
+> }
+> ```
+>
+> etc.
+>
+> Then the tokens do not contain position.
+> Do you think this can work and do you think this would indeed be simpler?
+
+### Assistant
+`[Tool: Edit transcript.md → appended exchange 21]`
+
+Yes, it can work. It's the "accumulate, then flush" pattern, and it's a fine way to tokenize. Is it simpler? A little: one loop instead of a loop plus `ReadNumber`, and no `ref` parameter. But it isn't a big win, because the flush has to happen in two places, and a few details in the sketch need fixing:
+
+1. **The operator token must be added every time**, not only after a number. In the sketch, `tokens.Add(kind)` is inside `if (numberStr != string.Empty)`, so in `(2+3)` the first `(` would be lost, and so would the second `(` in `2*(3)`.
+2. **The last number needs a flush after the loop.** In `2+3`, the `3` is still in `numberStr` when the loop ends. Since the flush is needed both inside and after the loop, I'd put it in a small local function.
+3. **`TryParse` would hide errors.** When it fails, the number just disappears: `1.2.3+4` would quietly evaluate to `+4`, which is `4`. We need to throw instead, and tell apart "malformed number" (`1.2.3`, a lone `.`) from "too large" (overflow).
+4. **`decimal`, not `double`**, and parsed with the invariant culture, as we agreed. Otherwise `0.1+0.2` isn't exact, and on a German Windows `1.5` could fail to parse.
+
+**Positions** are a separate decision from the loop style. With `foreach` there's no index, so positions would be gone. Keeping them costs little: a `for` loop instead of `foreach`, plus one variable for where the current number started. Dropping them means:
+- Error messages lose "at position 3" and only say what's wrong.
+- The plan says syntax errors include the position, so it would need updating.
+- About 30 test cases that check positions would change.
+
+My view: positions help mostly while debugging the tests, and less in the GUI, since the user just sees the expression they built. Keeping them is cheap, so I'd keep them. But it's your call.
+
+With the fixes and positions kept, the tokenizer would look roughly like this:
+
+```csharp
+public static List<Token> Tokenize(string expression)
+{
+    var tokens = new List<Token>();
+    var number = string.Empty;
+    var numberStart = 0;
+
+    void FlushNumber()
+    {
+        if (number.Length == 0) return;
+        tokens.Add(new Token(TokenKind.Number, numberStart, ParseNumber(number, numberStart)));
+        number = string.Empty;
+    }
+
+    for (var i = 0; i < expression.Length; i++)
+    {
+        var c = expression[i];
+        if (char.IsAsciiDigit(c) || c == '.')
+        {
+            if (number.Length == 0) numberStart = i;
+            number += c;
+            continue;
+        }
+
+        FlushNumber();
+        var kind = c switch
+        {
+            '+' => TokenKind.Plus,
+            // ... the other operators and parentheses
+            _ => throw new ExpressionSyntaxException(...),
+        };
+        tokens.Add(new Token(kind, i));
+    }
+
+    FlushNumber();
+    tokens.Add(new Token(TokenKind.End, expression.Length));
+    return tokens;
+}
+```
+
+`ParseNumber` is a plain string-to-decimal helper: it checks the dots, parses with the invariant culture, and turns overflow into our message. It could be inlined into `FlushNumber` too. One small change in behavior: for `1.2.3`, the error would point at the start of the number instead of the second dot.
+
+I haven't added it to REVIEW.md yet, since the positions question is open. This is in the transcript as exchange 21.
+
+Should the tokenizer keep token positions?
+
+`[Note: this reply was written to this file during exchange 21, but the turn ended without showing it in the chat. It was shown, unchanged, in the next turn, which the app started without a new user message.]`
+
+---
+
+# Exchange 22
+
+### User
+> Yes, sure, when adding number token, the numberStr must be cleared, for sure.
+> The operator token must be added every time, of course. I wrote it here, not even in the IDE, and of course I never ran or debugged this.
+> Yes, just decimal.Parse with invariant culture is better than TryParse and our own exception in else case, the standard FormatException's message contains, I believe, the string being parsed (and bad), or correct me if I am wrong.
+>
+> Let's have for loop rather than foreach, I agree, we need position for the errors. Please don't introduce FlushNumber as a method inside the method, it should be just private method, with out param.
+> Now, please don't write:
+>  if (number.Length == 0) return;
+> but
+>  if (number.Length == 0)
+>      return;
+
+### Assistant
+`[Tool: Write scratchpad/parsecheck.cs → a one-file C# program that calls decimal.Parse (invariant culture) on "1.2.3", ".", "5.", ".5", "1..2" and a 32-digit number]`
+
+`[Tool: PowerShell "dotnet run parsecheck.cs" → '1.2.3', '.' and '1..2': FormatException "The input string '...' was not in a correct format."; '5.' → 5; '.5' → 0.5; 32 digits: OverflowException "Value was either too large or too small for a Decimal."]`
+
+I said: Confirmed: in .NET 10 the `FormatException` message includes the bad text, and `5.` and `.5` parse fine. Recording the decisions now.
+
+`[Tool: Edit REVIEW.md → added comment 3 (tokenizer: accumulate and flush, for loop, decimal.Parse, wrapping for positions; open point: out vs ref) and comment 4 (if body on its own line; open point: braces)]`
+
+`[Tool: Edit REVIEW.md → fixed the brace example in comment 4 to use code that stays after the change]`
+
+`[Tool: Edit transcript.md → added a note to exchange 21 and appended exchange 22]`
+
+You're right about the message. I checked in .NET 10: `decimal.Parse("1.2.3", ...)` throws a `FormatException` saying "The input string '1.2.3' was not in a correct format." A lone `.` and `1..2` fail the same way, and `5.` and `.5` parse fine. So the manual decimal-point counting can go too, which simplifies the tokenizer further.
+
+I added two comments to [REVIEW.md](REVIEW.md):
+
+**3. Tokenizer:** a `for` loop, a number string that's flushed before each non-number character and once after the loop, `decimal.Parse` with the invariant culture, and the flush as a private method. One detail: the standard message has the bad text but not its position, so I'd wrap the `FormatException` in our `ExpressionSyntaxException`. It keeps the original message, adds the position, and keeps the original as the inner exception. For overflow, the standard message doesn't even include the number, so our message stays.
+
+**4. `if` bodies always on their own line**, as in your example.
+
+Two small points are marked open in the file:
+- **`out` won't work for the flush.** The method has to read the pending text before clearing it, and an `out` parameter has no incoming value. I'd use `ref string number` instead. The other option is a `StringBuilder` passed in and cleared with `Clear()`, which needs no `ref`.
+- **Braces.** Your example has no braces, but the current code puts braces around single statements, like `if (expression.Length == 0) { throw ...; }`. Should those lose their braces too, or keep them?
+
+No code changed. This is in the transcript as exchange 22.
+
+For the flush, should I use `ref string`, and should single-statement `if`s drop their braces?
+
+---
+
+# Exchange 23
+
+### User
+> Yes, ref string
+
+### Assistant
+`[Tool: Edit REVIEW.md → comment 3: decided on a ref string parameter for FlushNumber; status "to apply"]`
+
+`[Tool: Edit REVIEW.md → comment 4: braces marked "not decided"; existing braces stay unless the developer says otherwise; status "to apply"]`
+
+`[Tool: Edit transcript.md → appended exchange 23]`
+
+Noted in [REVIEW.md](REVIEW.md): `FlushNumber` takes `ref string number`. Comments 3 and 4 are now both "to apply".
+
+On braces, I've kept the existing ones for now, so the only rule applied is that an `if` body never sits on the same line as the `if`. Tell me if you want braces dropped too.
+
+No code changed. This is in the transcript as exchange 23.
+
+---
+
+# Exchange 24
+
+### User
+> The single statement ifs with braces please with the exclusion of return which can be bare.
+
+### Assistant
+`[Tool: Edit REVIEW.md → comment 4: decided that single-statement if bodies get braces, except a bare return on its own line]`
+
+`[Tool: Edit transcript.md → appended exchange 24]`
+
+Noted in [REVIEW.md](REVIEW.md), comment 4: a single-statement `if` gets braces, except a `return`, which can stand bare on its own line. So `throw` and assignments keep their braces, the way the code has them now.
+
+No code changed. This is in the transcript as exchange 24.
+
+`[Note: the reply shown in the chat for exchange 24 was worded slightly differently from the text above: "I added this to REVIEW.md under comment 4. A single-statement if gets braces, except a return, which can stand bare on its own line. So throw statements and assignments keep their braces, as they have them now." Same content.]`
+
+---
+
+# Exchange 25
+
+### User
+> ```
+> ExpressionSyntaxException
+> ```
+>
+> The exception doesn't override ToString, the Position may be lost in logs. You wrote in several places
+>
+> something like:
+>
+> ```
+> throw new ExpressionSyntaxException(
+>     $"A number can't have more than one decimal point (position {i + 1}).", i);
+> ```
+>
+> I think such repetition of i both in the formatted message and as a ctor param and property of the class is clumsy. Maybe we should just add Position to ToString, and to make sure we log not exception.Message, but exception, this is important. We don't want to lose inner exceptions etc.
+
+### Assistant
+`[Tool: Edit REVIEW.md → added comment 5: position passed once; the exception adds it to its own text; log the exception object, not Message; open point: override ToString or Message]`
+
+`[Tool: Edit transcript.md → added a note to exchange 24 and appended exchange 25]`
+
+Agreed, and I added it to [REVIEW.md](REVIEW.md) as comment 5. Each call site will pass a plain reason, like `"Expected ')'"`, and the position once. The exception adds "at position N" to its text by itself. And wherever the GUI logs an error, it logs the exception object, not `Message`, so inner exceptions and stack traces are kept.
+
+One choice is left, since it changes what the GUI shows:
+- **Override `ToString`**, as you suggested: logs get the position, and `Message` stays short. The GUI would show "Expected ')'" with no position.
+- **Override `Message`**: this is how .NET's own `ArgumentException` adds "(Parameter 'name')". `ToString` is built from `Message`, so logs get the position automatically, and the GUI shows it too.
+
+I'd override `Message`: one override covers both logs and the screen, and it follows the framework's own pattern. If you'd rather keep positions off the screen, `ToString` is the way.
+
+`DivideByZeroException` and `OverflowException` are standard types with no `Position` property, so their messages keep the position in the text. There it's written only once, so nothing is repeated.
+
+No code changed. This is in the transcript as exchange 25.
+
+Should `ExpressionSyntaxException` override `Message` or `ToString`?
+
+---
+
+# Exchange 26
+
+### User
+> We don't show the original exceptions to the UI. We log the original ones and throw ClientException with the text we choose, We must have an exception handler at the entry point, in the ExpressionEvaluator.Evaluate or Parser.Parse or whatever we have after the merge. So, we'll have catch(ExpressionSyntaxException) and there we'll be able to format the message in a way we want to present it to the client.
+> I think DivideByZeroException and OverflowException should be caught and wrapped to ExpressionSyntaxException, with the original error an innerException.|
+> Maybe we should rename ExpressionSyntaxException because DivideByZeroException is not really syntax exception. Maybe we should call it ParseException?
+
+### Assistant
+`[Tool: Edit REVIEW.md → comment 5's open point marked superseded; added comment 6: one client exception (proposed name EvaluationException), wrapping of OverflowException and FormatException where they occur, entry-point handler for unexpected errors, GUI logs the exception object; open point: one type or two]`
+
+`[Tool: Edit transcript.md → appended exchange 26]`
+
+Agreed with the direction, and I added it to [REVIEW.md](REVIEW.md) as comment 6. A few notes from looking at the code:
+
+- **Name:** division by zero isn't a parse error either; it happens during evaluation. So `ParseException` has the same problem. I'd call it `EvaluationException`, matching `ExpressionEvaluator.Evaluate`.
+- **There's no original `DivideByZeroException` to wrap.** The evaluator checks the divisor itself before dividing, so that error is thrown directly as our exception. The originals that do happen are `OverflowException` (from `decimal` arithmetic and from `decimal.Parse`) and `FormatException` (from `decimal.Parse`).
+- **Wrap where they happen**, not only at the entry point, because that's where the position is known. The entry-point handler in `Evaluate` then catches anything unexpected (a bug) and wraps it too, so callers only ever catch one type.
+- **Logging:** the library has no logger, and adding one would add a dependency. Since the original rides along as the inner exception, the GUI can log the whole chain and show only `Message`.
+
+This also settles comment 5: the user-facing text is ours, and the standard `ToString` (message, inner exceptions, stack trace) is what gets logged. No override needed.
+
+One open point: you mentioned a `ClientException` that the entry point throws. I'd use a single type, thrown with user-facing text from the start. With two types (an internal one plus `ClientException`), the entry point would only re-wrap our own exception, and the chain gets one link longer without adding information.
+
+No code changed. This is in the transcript as exchange 26.
+
+One exception type (`EvaluationException`), or an internal one plus a separate `ClientException`?
+
+---
+
+# Exchange 27
+
+### User
+> No, not a parse error of course. Sorry, it was a typo, I meant ParserException.
+> Sure, I stand corrected. We catch division by zero at the parsing time, no such exception is called.
+> Of course we should wrap the exceptions where they happen, and then throw. At the handler, we need to catch all kinds of expected and unexpected exception and create ClientException with the message and data we want to present to the client. This is just a good practice; we don't want to reveal to the client our oops specially with sensitive data or with some stack which could help hackers to break our program.
+> Let's add a logger. Of course this is a dependency. So let's remove the line about no dependencies, this is not the holy scripture.
+
+### Assistant
+`[Tool: Read REVIEW.md from line 118, then lines 78–119 → found that comment 4's "Status: to apply" line had ended up at the end of the file, after comment 6, when comment 5 was inserted in exchange 25]`
+
+`[Tool: Edit REVIEW.md → moved comment 4's status line back under comment 4]`
+
+`[Tool: Edit REVIEW.md → rewrote comment 6 with the decisions: internal ParserException, public ClientException with no inner exception, entry-point handler catching everything and logging the original, logger via Microsoft.Extensions.Logging.Abstractions; removed the "no logger" note; open point: how Evaluate gets its logger. Updated comment 5's superseded note]`
+
+`[Tool: Edit REVIEW.md → comment 5: struck the bullet about DivideByZeroException and OverflowException keeping the position in their text, replaced by comment 6]`
+
+`[Tool: Edit transcript.md → appended exchange 27]`
+
+Got it, and comment 6 in [REVIEW.md](REVIEW.md) now says exactly that:
+
+- **`ParserException`** (internal) is thrown inside the evaluator for syntax errors and division by zero, and wraps `OverflowException` and `FormatException` where they happen, with the original as the inner exception.
+- **`ClientException`** (public) is the only exception that leaves `Evaluate`. It holds only the message and the position we choose to show: no inner exception, nothing internal, so even its `ToString` can't leak anything.
+- **The handler in `Evaluate`** catches everything, including the null-argument check. A `ParserException` is logged and turned into a `ClientException` with its message and position. Anything else is a bug: it's logged as an error, and the client gets "An unexpected error occurred."
+- **Logger:** `Microsoft.Extensions.Logging.Abstractions`. Logs always get the exception object, never just `Message`. The "no logger" line is gone.
+
+While editing, I found and fixed a slip of mine in REVIEW.md: comment 4's status line had ended up at the end of the file when I inserted comment 5.
+
+One open point: how `Evaluate` gets the logger. I'd keep `Evaluate` static and pass the logger in: `Evaluate(string expression, ILogger logger)`. The other option, an instance created with a logger (`new ExpressionEvaluator(logger)`), is friendlier to dependency injection. But then the per-call parsing state (tokens, current position) would have to move to a separate class again, which undoes comment 1.
+
+No code changed. This is in the transcript as exchange 27.
+
+Should `Evaluate` stay static and take the logger as a parameter?
+
+---
+
+# Exchange 28
+
+### User
+> No, DI container is still overkill here, I think. But we can inject logger to the ctor of ExpressionEvaluator manually, without the container, let's do it this way. Then it will be an instance rather than static. Or do you have objections?
+
+### Assistant
+`[Tool: Edit REVIEW.md → comment 6: decided on an instance ExpressionEvaluator with the logger passed to its constructor by hand; new open point: where the per-call parsing state lives]`
+
+`[Tool: Edit transcript.md → appended exchange 28]`
+
+No objection to the instance with the logger in its constructor. I noted it in [REVIEW.md](REVIEW.md), comment 6: `new ExpressionEvaluator(logger)`, then `evaluator.Evaluate("2+3")`. The tests pass a `NullLogger` or the fake logger.
+
+One thing follows from it. The parsing state (the tokens, the current index, the nesting depth) belongs to a single call. If it stays in instance fields, every `Evaluate` call on the same object shares it, so the object can't be used from two threads at once or called again while it's evaluating. The GUI is single-threaded, so it wouldn't break today, but it's a trap. Two ways out:
+
+- **A private nested class** inside `ExpressionEvaluator`, holding the state and the four parse methods, created fresh for each call. It's still one file and one public class. The outer class does the entry-point work: the handler and the logging.
+- **Instance fields reset at the start of each `Evaluate`.** Fewest lines, but not thread-safe.
+
+I'd take the nested class. Comment 1's concern was a class that did nothing but forward the call. Now the outer class has real work, and the nested class keeps the parsing state safe.
+
+No code changed. This is in the transcript as exchange 28.
+
+Should the parsing state go into a private nested class?
+
+---
+
+# Exchange 29
+
+### User
+> I think we can just write in the README and in the documentation comments for the class to mention that the class is not thread safe. Will it work?
+
+### Assistant
+`[Tool: Edit REVIEW.md → comment 6: decided to keep the parsing state in instance fields, reset at the start of each Evaluate call, and to document the class as not thread-safe; status "to apply"]`
+
+`[Tool: Edit transcript.md → appended exchange 29]`
+
+Yes, it works. It's a normal choice in .NET: `List<T>` and `StringBuilder` aren't thread-safe either, and their documentation simply says so. I noted it in [REVIEW.md](REVIEW.md), comment 6, with three details that make it safe in practice:
+
+- **Reset at the start of each call.** `Evaluate` sets the tokens, the index and the nesting depth fresh every time. Then a call that failed halfway, with the index in the middle, can't affect the next one.
+- **Documented** in the class's XML comment (`<remarks>`) and in the README: one instance per thread. The GUI has one UI thread and one instance, so it fits.
+- **Tests don't share an instance across test classes,** because xUnit runs test classes in parallel. Each test creating its own evaluator is enough.
+
+With that, comment 6 has no open points left. No code changed. This is in the transcript as exchange 29.
+
+---
+
+# Exchange 30
+
+### User
+> OK, it's a night time, we'll continue tomorrow.
+
+### Assistant
+`[Tool: Edit memory/exam-transcript-requirement.md → added where to pick up: REVIEW.md and the end of transcript.md]`
+
+`[Tool: Edit transcript.md → appended exchange 30]`
+
+Good night. Here's where we stopped:
+
+- **Step 1 code** is written and all 150 tests pass, but it's not committed, as agreed.
+- **[REVIEW.md](REVIEW.md)** has your six review comments, all decided and marked "to apply". None is applied yet.
+- **Next:** you finish reviewing, then I apply all the comments in one batch, run the tests, and you check it before anything is committed.
+
+Everything is saved in the files, and this exchange is in the transcript as exchange 30.
+
+---
+
+# Exchange 31
+
+### User
+> Please prepare some context and prompt to continue on a new session tomorrow, I think this one is already large.
+
+### Assistant
+`[Tool: Write NEXT-SESSION.md → context for the next session: the project, files to read first, where things stand (commits, uncommitted step 1, the six REVIEW.md comments), the developer's working rules, practical details]`
+
+`[Tool: Edit transcript.md → appended exchange 31]`
+
+I wrote the context to [NEXT-SESSION.md](NEXT-SESSION.md) in the project folder. It covers the task and the deliverables, which files to read first, where things stand (the two commits, step 1 written but not committed, the six review comments waiting to be applied), and your working rules: the word-for-word transcript, no commit before your review, and review comments collected in REVIEW.md and applied in one batch.
+
+To start tomorrow, open a new session in this folder and paste:
+
+```
+We're continuing the calculator exam project in this folder. First read NEXT-SESSION.md, then PLAN.md, REVIEW.md, and the last few exchanges of transcript.md. Follow the working rules in NEXT-SESSION.md, especially the word-for-word transcript (continue from exchange 32). Then wait: I may have more review comments on step 1 before you apply the batch.
+```
+
+My memory notes for this project load on their own in a new session too, so the rules are covered twice.
+
+`NEXT-SESSION.md` is a working file. You may want to leave it out of the ZIP, or keep it as part of the record.
+
+This is in the transcript as exchange 31.
+
+---
+
+*A new session began here (2026-12-11), on Claude Opus 5.5 (`claude-opus-5-5`). The
+previous session had grown large, so the context was handed over through `NEXT-SESSION.md`
+(exchange 31) and the assistant's memory notes.*
+
+---
+
+# Exchange 32
+
+### User
+> Let's continue, see C:\Users\sentj\source\repos\Calculator\NEXT-SESSION.md
+
+### Assistant
+`[Tool: Bash → read NEXT-SESSION.md, REVIEW.md, the memory notes and the last exchanges of transcript.md]`
+
+`[Tool: Bash → read the transcript header; ran dotnet test calculator.slnx → 150 + 1 tests passed, 0 failed]`
+
+`[Tool: Edit transcript.md → added a note that a new session began, appended exchange 32]`
+
+I'm caught up. Where we are:
+
+- **Step 1** (core library) is written and not committed. I ran the tests again just now: all 150 library tests pass (plus the 1 template test in the GUI test project).
+- **[REVIEW.md](REVIEW.md)** has your six comments, all decided and none applied yet: merge `Parser` into `ExpressionEvaluator`; `var` everywhere plus an `.editorconfig`; the simpler accumulate-and-flush tokenizer with `decimal.Parse`; `if` bodies on their own line with braces (except a bare `return`); the position passed once; and `ParserException` / `ClientException` with logging in the `Evaluate` handler, an instance class with a logger in the constructor, documented as not thread-safe.
+- I added a note to the transcript that a new session began, and this exchange is recorded as exchange 32.
+
+Following your rules, I won't touch the code until you say the review is done. Then I'll apply all six comments in one batch, run the build and tests, and hand it back to you before any commit.
+
+Do you have more review comments on step 1, or should I apply the batch now?
+
+---
+
+# Exchange 33
+
+### User
+> ```
+> EnterNesting
+> ```
+>
+> I think this should be renamed: ValidateNestingDepth?
+
+### Assistant
+`[Tool: Bash → grep for EnterNesting and the nesting counter in src/calculator/Parser.cs: two call sites (unary sign, opening parenthesis); the method increments _nesting and throws if it exceeds MaxNesting; the callers decrement _nesting themselves]`
+
+`[Tool: Bash → appended comment 7 to REVIEW.md, status "open"; appended exchange 33 to transcript.md]`
+
+Agreed, the name is unclear. But `EnterNesting` does two things: it adds 1 to `_nesting`, then checks the limit. A name that starts with "Validate" sounds like a check with no side effects, so it would hide the increment.
+
+My suggestion: move the increment out to the two call sites, so each sits right next to its matching decrement. Then the method only checks, and `ValidateNestingDepth` is an accurate name:
+
+```csharp
+_nestingDepth++;
+ValidateNestingDepth(token);
+var value = ParseExpression();
+_nestingDepth--;
+```
+
+I'd also rename the field `_nesting` to `_nestingDepth` to match.
+
+I recorded this as comment 7 in [REVIEW.md](REVIEW.md), marked "open" until you decide. No code changed. This is in the transcript as exchange 33.
+
+Should I move the increment to the call sites and rename both the method and the field?
+
+---
+
+# Exchange 34
+
+### User
+> Yes
+
+### Assistant
+`[Tool: Bash → REVIEW.md comment 7: recorded the decision, status "to apply"; appended exchange 34 to transcript.md]`
+
+Done. Comment 7 in [REVIEW.md](REVIEW.md) is now decided and marked "to apply". The increment moves to both call sites (the unary sign and the opening parenthesis), the method becomes `ValidateNestingDepth` and only checks, and the field becomes `_nestingDepth`. It goes in the batch with the other six. No code changed yet. This is in the transcript as exchange 34.
+
+Do you have more review comments, or should I apply all seven now?
+
+---
+
+# Exchange 35
+
+### User
+> BTW you have everywhere Apply(value, right), let's use left, right instead of value, right.
+
+### Assistant
+`[Tool: Bash → read ParseExpression and ParseTerm in src/calculator/Parser.cs: both keep the running result in a local named value and call Apply(op, value, right)]`
+
+`[Tool: Bash → appended comment 8 to REVIEW.md, status "to apply"; appended exchange 35 to transcript.md]`
+
+Agreed. In `ParseExpression` and `ParseTerm` the running result is always the left operand of the next operator, so `left` describes it better and pairs with `right`:
+
+```csharp
+var left = ParseTerm();
+while (Current.Kind is TokenKind.Plus or TokenKind.Minus)
+{
+    var op = Take();
+    var right = ParseTerm();
+    left = Apply(op, left, right);
+}
+return left;
+```
+
+`value` stays in `ParseUnary`, `ParsePrimary` and `Evaluate`, where it isn't an operand.
+
+I recorded this as comment 8 in [REVIEW.md](REVIEW.md), marked "to apply". No code changed. This is in the transcript as exchange 35.
+
+Do you have more review comments, or should I apply all eight now?
+
+---
+
+# Exchange 36
+
+### User
+> Also, do you think Take would be easier to understand if it is called TakeNext?
+
+### Assistant
+`[Tool: Bash → counted the Take() calls in src/calculator/Parser.cs; appended comment 9 to REVIEW.md, status "open"; appended exchange 36 to transcript.md]`
+
+A clearer name is a good idea, but I think `TakeNext` could mislead. `Take()` returns the *current* token (the one the `Current` property shows), then moves forward. "Next" can read as "the token after the current one", which is the opposite of what it does.
+
+Two options I'd prefer:
+
+- **`Consume()`**: the usual name in hand-written parsers for "take the current token and move past it". It reads well both where the result is used (`var op = Consume();`) and where it's dropped after a check (`Consume();` after matching `')'`).
+- **`TakeCurrent()`**: pairs with the `Current` property and says exactly which token is taken.
+
+I'd go with `Consume()`, but both are fine. I recorded this as comment 9 in [REVIEW.md](REVIEW.md), marked "open" until you decide. No code changed. This is in the transcript as exchange 36.
+
+Which name do you want: `Consume`, `TakeCurrent`, or `TakeNext` after all?
+
+---
+
+# Exchange 37
+
+### User
+> OK, Consume is good indeed.
+
+### Assistant
+`[Tool: Bash → REVIEW.md comment 9: recorded the decision (Consume), status "to apply"; appended exchange 37 to transcript.md]`
+
+Done. Comment 9 in [REVIEW.md](REVIEW.md) is decided: `Take()` becomes `Consume()`, with all 7 calls renamed. It's marked "to apply" with the rest. No code changed yet. This is in the transcript as exchange 37.
+
+Do you have more review comments, or should I apply all nine now?
+
+---
+
+# Exchange 38
+
+### User
+> I have an idea. Instead of _nesting++; Validate; DoSomething(); _nesting--; we can introduce a private class Nesting : IDisposable, and call it with using(new Nesting()) - so our nesting would be even in code seen as something nested. Do you think this is a good idea?
+
+### Assistant
+`[Tool: Bash → appended comment 10 to REVIEW.md, status "open"; appended exchange 38 to transcript.md]`
+
+Yes, I think it's a good idea. It's an established .NET pattern (`ILogger.BeginScope` and `TransactionScope` work the same way): the constructor enters the scope, `Dispose` leaves it, and the `using` block shows exactly what runs at the deeper level. The increment and decrement can't drift apart anymore, and the decrement runs even if an exception passes through. (Here that changes nothing in practice, since `Evaluate` resets the state on every call, but it's correct by design.)
+
+A few details:
+
+- **It needs two things:** the evaluator instance, to change its private `_nestingDepth`, and the token, for the error position. So it's `new NestingScope(this, token)`. A private nested class can access the outer class's private fields.
+- **Constructor** increments and checks the limit; **`Dispose`** decrements.
+- **Name:** I'd suggest `NestingScope`, the usual .NET suffix for this pattern, but `Nesting` works too.
+- **In `ParsePrimary`** the `')'` check moves inside the `using` block:
+
+```csharp
+if (Current.Kind == TokenKind.LeftParen)
+{
+    var openParen = Consume();
+    using (new NestingScope(this, openParen))
+    {
+        var value = ParseExpression();
+        ...
+    }
+}
+```
+
+- **Cost:** one small allocation per nesting level. That doesn't matter here (the depth is capped), and a `struct` would avoid it if it ever did.
+
+This would replace comment 7: no `ValidateNestingDepth` at the call sites, since the check lives in the scope's constructor. The field still becomes `_nestingDepth`.
+
+I recorded this as comment 10 in [REVIEW.md](REVIEW.md), marked "open". No code changed. This is in the transcript as exchange 38.
+
+Should I adopt it, and with which name: `NestingScope` or `Nesting`?
+
+---
+
+# Exchange 39
+
+### User
+> Yes, NestingScope, let's do it.
+
+### Assistant
+`[Tool: Bash → REVIEW.md comment 10: decided, name NestingScope, status "to apply"; comment 7 marked as replaced by comment 10, except the field rename; appended exchange 39 to transcript.md]`
+
+Recorded. Comment 10 in [REVIEW.md](REVIEW.md) is decided: a private nested class `NestingScope : IDisposable`, used as `using (new NestingScope(this, token))` at both nesting points. Comment 7 is marked as replaced by it; only its field rename (`_nestingDepth`) still applies.
+
+That makes ten comments, all decided. No code changed yet. This is in the transcript as exchange 39.
+
+Is the review of step 1 finished, so I can apply all ten comments now?
+
+---
+
+# Exchange 40
+
+### User
+> Apply all changes
+
+### Assistant
+`[Tool: Bash → read all library sources, all test files and PLAN.md]`
+
+`[Tool: Bash → dotnet add package Microsoft.Extensions.Logging.Abstractions → version 11.0.1 added to src/calculator]`
+
+`[Tool: Bash → deleted Parser.cs and ExpressionSyntaxException.cs; wrote ParserException.cs (internal; Reason, Position, Message with "at position N"), ClientException.cs (public; message and nullable Position, no inner exception), Tokenizer.cs (for loop, collect digits, FlushNumber(List<Token>, ref string, int start), decimal.Parse with FormatException and OverflowException wrapped)]`
+
+`[Tool: Write src/calculator/ExpressionEvaluator.cs → instance class merged with the parser: logger in the constructor, Evaluate with the catch-all handler, state fields reset on every call, Consume, left/right, NestingScope, not-thread-safe remarks]`
+
+`[Tool: Bash → var in ResultFormatter.cs; wrote .editorconfig preferring var (IDE0007 as a warning)]`
+
+`[Tool: Bash → TestHelpers.cs: Evaluate and Fails helpers with a new evaluator per call, FakeLogger; all test files switched to the helpers, var, ClientException and the new messages and positions]`
+
+`[Tool: Bash → added ErrorHandlingTests.cs (8 tests) and 3 tokenizer tests; dotnet build calculator.slnx -p:EnforceCodeStyleInBuild=true → 0 warnings, 0 errors]`
+
+`[Tool: Bash → dotnet test calculator.slnx → 161 passed, 0 failed (plus the 1 GUI template test)]`
+
+`[Tool: Bash → put an explicit type back in ResultFormatter.cs temporarily to check that the .editorconfig works: the style build reported IDE0007; restored the file]`
+
+`[Tool: Bash → PLAN.md "Rules and errors" updated; REVIEW.md: all comments marked applied]`
+
+`[Tool: Bash → appended exchange 40 to transcript.md]`
+
+I applied all ten comments in one batch. The build has 0 warnings, and all 161 library tests pass (150 before, plus 11 new ones). Nothing is committed.
+
+**What changed**
+- **Library** ([src/calculator](src/calculator)):
+  - `Parser.cs` is merged into [ExpressionEvaluator.cs](src/calculator/ExpressionEvaluator.cs). It's now an instance class: the logger comes in through the constructor, and `Evaluate(string)` contains the catch-all handler. The parsing state is reset on every call, the class is documented as not thread-safe, and it has `Consume()`, `left`/`right`, and the private `NestingScope`.
+  - [ParserException.cs](src/calculator/ParserException.cs) (internal) replaces `ExpressionSyntaxException`.
+  - [ClientException.cs](src/calculator/ClientException.cs) is new and public.
+  - [Tokenizer.cs](src/calculator/Tokenizer.cs) is rewritten: a `for` loop that collects digits, then `FlushNumber(..., ref string number, int start)` and `decimal.Parse`.
+- **Style:** [.editorconfig](.editorconfig) prefers `var`. I checked that it works: an explicit type made the style check report IDE0007. Every `if` body follows comment 4.
+- **Tests:**
+  - [TestHelpers.cs](tests/calculator-tests/TestHelpers.cs) now has `Evaluate`/`Fails` helpers that create a new evaluator for every call, plus a `FakeLogger`.
+  - The new [ErrorHandlingTests.cs](tests/calculator-tests/ErrorHandlingTests.cs) checks:
+    - the client exception has no inner exception;
+    - expected errors are logged as Information, with the inner `OverflowException`/`FormatException`;
+    - a null expression is logged as an Error and the client sees "An unexpected error occurred.";
+    - an instance works again after a call that failed partway.
+  - 3 new tokenizer tests.
+- **Docs:** the "Rules and errors" section of [PLAN.md](PLAN.md) describes the new error handling, and [REVIEW.md](REVIEW.md) marks all comments as applied.
+
+**Choices I made that you should check**
+1. **Where "the end of the expression" is worded.** `ParserException` keeps the plain `Reason` and the `Position`, and its `Message` adds "at position N" for the logs. The handler writes the user's text because it knows the expression's length: "Expected ')' at the end of the expression.", "Expected ')' at position 4.", and for an empty input just "The expression is empty."
+2. **Log levels:** user input errors are logged as `Information`, bugs as `Error`. The log message includes the expression text.
+3. **.NET's format message** loses its final period so the position fits after it: "The input string '1.2.3' was not in a correct format at position 1."
+4. **Package version:** `dotnet add` picked the latest, `Microsoft.Extensions.Logging.Abstractions` 11.0.1. It works on `net10.0`, but I can pin it to 10.0.x to match the framework if you prefer.
+5. **Style check in the build:** the `.editorconfig` marks explicit types as warnings in the IDE. A normal `dotnet build` only checks code style if `EnforceCodeStyleInBuild` is set. I passed it on the command line for the check and didn't add it to the projects.
+
+This is in the transcript as exchange 40.
+
+Should I commit and push step 1 as it is, or do you want to review the changes first?
+
+---
+
+# Exchange 41
+
+### User
+> Review first
+
+### Assistant
+`[Tool: Bash → appended exchange 41 to transcript.md]`
+
+Sure, take your time. Nothing will be committed or pushed until you say so.
+
+To review the batch, the files with the most changes are:
+- [src/calculator/ExpressionEvaluator.cs](src/calculator/ExpressionEvaluator.cs): the merged evaluator, the error handler and `NestingScope`
+- [src/calculator/Tokenizer.cs](src/calculator/Tokenizer.cs): the new tokenizer
+- [src/calculator/ParserException.cs](src/calculator/ParserException.cs) and [src/calculator/ClientException.cs](src/calculator/ClientException.cs)
+- [tests/calculator-tests/ErrorHandlingTests.cs](tests/calculator-tests/ErrorHandlingTests.cs) and [tests/calculator-tests/TestHelpers.cs](tests/calculator-tests/TestHelpers.cs)
+
+As before, I'll record each comment in [REVIEW.md](REVIEW.md), with my answer and the agreed change, and apply them together when you say the review is done. This is in the transcript as exchange 41.
+
+---
+
+# Exchange 42
+
+### User
+> Why don't you use primary ctors? I think it's elegant :)
+
+### Assistant
+`[Tool: Bash → appended comment 11 to REVIEW.md under a new heading for the second review, status "open"; appended exchange 42 to transcript.md]`
+
+No strong reason, honestly. Most of our constructors only store their arguments, so primary constructors fit well. One thing to watch: a primary-constructor parameter used inside methods becomes a hidden field that is *mutable* (it can't be `readonly`). Assigning each parameter to a `readonly` field or a get-only property avoids that, and it also keeps the null check:
+
+```csharp
+public sealed class ExpressionEvaluator(ILogger<ExpressionEvaluator> logger)
+{
+    private readonly ILogger<ExpressionEvaluator> _logger =
+        logger ?? throw new ArgumentNullException(nameof(logger));
+```
+
+```csharp
+internal sealed class ParserException(string reason, int position, Exception? innerException = null)
+    : Exception(reason, innerException)
+{
+    public string Reason { get; } = reason;
+    public int Position { get; } = position;
+```
+
+Where it fits:
+- **`ExpressionEvaluator`, `ParserException`, `ClientException`:** yes, as above.
+- **`NestingScope`:** I'd keep a normal constructor. Its constructor does real work (it increments the depth and may throw), and a primary constructor has no body. Squeezing that into a field initializer would be harder to read.
+- **`ErrorHandlingTests`:** its constructor has no parameters, so a primary constructor doesn't apply there.
+
+I recorded this as comment 11 in [REVIEW.md](REVIEW.md), under a new heading for this second review, marked "open". No code changed. This is in the transcript as exchange 42.
+
+Should I use primary constructors for those three classes and keep the normal constructor in `NestingScope`?
+
+---
+
+# Exchange 43
+
+### User
+> Yes, as you said, NestingScope with a regular one
+
+### Assistant
+`[Tool: Bash → REVIEW.md comment 11: recorded the decision, status "to apply"; appended exchange 43 to transcript.md]`
+
+Recorded. Comment 11 in [REVIEW.md](REVIEW.md) is decided: primary constructors for `ExpressionEvaluator`, `ParserException` and `ClientException`, each parameter assigned to a `readonly` field or get-only property, and a regular constructor for `NestingScope`. It's marked "to apply" and waits for the rest of this review. No code changed. This is in the transcript as exchange 43.
+
+Do you have more comments on the batch, or should I apply this one now?
+
+---
+
+# Exchange 44
+
+### User
+> I see this reset of the state at each Evaluate. I think we would want to have a little different API. But I want your judgement, too.
+> That the UI would do something like:
+>
+> using (var evaluator = new ExpressionEvaluator(expression, logger)){ var value = evaluator.Evaluate();}
+>
+> What do you think? Then we ensure Evaluate is called once per instance, once per expression. And then we need no reset and it looks more understandable in a way.
+
+### Assistant
+`[Tool: Bash → appended comment 12 to REVIEW.md, status "open"; appended exchange 44 to transcript.md]`
+
+I like the core idea: **one instance per expression**. The parsing state then belongs to one expression from the start, the reset goes away, and the thread-safety concern mostly disappears too, since nobody has a reason to share an instance.
+
+Two reservations:
+
+- **I'd leave out `IDisposable` and `using`.** The evaluator holds nothing to release: no file, handle or connection. Implementing `IDisposable` tells readers (and code analyzers) that there is a resource, and `Dispose` would be empty. This says the same thing without that:
+
+  ```csharp
+  var value = new ExpressionEvaluator(expression, logger).Evaluate();
+  ```
+
+- **"Once per instance" needs enforcing**, or a second call would run on leftover state. A flag makes a second call throw `InvalidOperationException`. It's thrown inside the handler, so like any bug it's logged as an error and the client gets "An unexpected error occurred."
+
+One more detail: the constructor only stores the expression and the logger. The null check on the expression stays in `Evaluate`, inside the handler, so only `ClientException` ever comes out for a bad expression. A null logger is a programming error and still throws `ArgumentNullException` from the constructor.
+
+The class stays documented as not thread-safe, with the remark changed to "one instance per expression, call `Evaluate` once".
+
+I recorded this as comment 12 in [REVIEW.md](REVIEW.md), marked "open". No code changed. This is in the transcript as exchange 44.
+
+Should I make it one instance per expression without `IDisposable`, with a second `Evaluate` call treated as an error?
+
+---
+
+# Exchange 45
+
+### User
+> I thought the Dispose would just set the flag and the call to Evaluate would result in DisposedObjectException. But you are right, we don't need to use Dispose, we can just set a flag after Evaluate or even cache the result so that the second call would be safe and produce the same result.
+
+### Assistant
+`[Tool: Bash → appended the follow-up and its answer to comment 12 in REVIEW.md, status "open"; appended exchange 45 to transcript.md]`
+
+I'd go with caching: `Evaluate` is then safe to call any number of times, and there's no error case to explain. The detail to get right is a *failed* evaluation: a second call must throw the same `ClientException` again, not rerun the parser on leftover state.
+
+`Lazy<decimal>` does exactly that out of the box:
+
+```csharp
+private readonly Lazy<decimal> _result = new(Compute);   // set up in the constructor
+public decimal Evaluate() => _result.Value;
+```
+
+- **The first call** runs `Compute` (the current body of `Evaluate`: the handler and the parse). Later calls return the cached value.
+- **Failures are cached too.** In its default mode (`ExecutionAndPublication`), `Lazy<T>` also caches an exception: if `Compute` threw a `ClientException`, every later call throws that same exception, and the error is logged only once.
+- **A bonus: thread safety.** In that mode only one thread runs `Compute`, and any other thread waits for its result. So the class becomes **thread-safe**, and the "not thread-safe" note goes away. The parsing fields are only touched inside `Compute`, which runs once.
+
+(A small correction on names, for the record: the .NET exception is `ObjectDisposedException`.)
+
+I added this to comment 12 in [REVIEW.md](REVIEW.md), still marked "open". No code changed. This is in the transcript as exchange 45.
+
+Should I cache the result with `Lazy<decimal>` as above?
+
+---
+
+# Exchange 46
+
+### User
+> Yes, with Lazy
+
+### Assistant
+`[Tool: Bash → REVIEW.md comment 12: recorded the decision, status "to apply"; appended exchange 46 to transcript.md]`
+
+I've recorded the decision for comment 12 in [REVIEW.md](REVIEW.md), marked "to apply":
+
+- **API:** `new ExpressionEvaluator(expression, logger).Evaluate()`. The constructor is a primary constructor (comment 11), and `Evaluate()` takes no argument.
+- **Caching:** the result is cached with `Lazy<decimal>` in its default mode, so a failure is cached too and the class is thread-safe. The reset goes away, and the documentation says thread-safe.
+- **Errors:** the null check on the expression stays inside the handler, and a null logger throws from the constructor.
+- **Tests:** the test that reuses an instance after a failure is replaced by tests that a second call returns the same value, throws the same `ClientException` again, and logs the error only once.
+
+Comments 11 and 12 wait for the rest of this review. No code changed. This is in the transcript as exchange 46.
+
+Do you have more comments on the batch, or should I apply these two now?
+
+---
+
+# Exchange 47
+
+### User
+> I see nothing else to change. Please apply the changes. Let's run a Fable 5.2 reviewer agent. The reviewer should test not only that the things work and no bugs, but to propose improvements to the code. Also, if the reviewer thinks the tests coverage can be improved, it can propose more tests.
+
+*(Sent while the assistant was already working:)*
+> The reviewer with Effort Extra!
+
+### Assistant
+`[Tool: Bash → ParserException.cs and ClientException.cs switched to primary constructors]`
+
+`[Tool: Bash → ExpressionEvaluator.cs: constructor (expression, logger), Lazy<decimal> bound to a private Compute method (the former Evaluate body, without the reset), Evaluate() => _result.Value, remarks reworded to one instance per expression and thread-safe]`
+
+`[Tool: Bash → tests: TestHelpers.Evaluate creates one evaluator per expression; ErrorHandlingTests: the reuse-after-failure test replaced by tests for the cached value, the same exception thrown again with a single log entry, calls from 16 threads, and the required logger; dotnet build → error CS0407 in two Assert.Throws calls that passed Evaluate as a method group (wrong return type); fixed with lambdas]`
+
+`[Tool: Bash → dotnet build calculator.slnx -p:EnforceCodeStyleInBuild=true → 0 warnings, 0 errors; dotnet test → 163 passed, 0 failed (plus the 1 GUI template test)]`
+
+`[Tool: Bash → PLAN.md "Rules and errors": one evaluator per expression, cached result, thread-safe; REVIEW.md: comments 11 and 12 marked applied]`
+
+`[Tool: Agent (general-purpose, model Fable 5.2, effort xhigh) → started in the background: a read-only review of the step 1 library and tests for bugs, code improvements and missing tests, with experiments only in a scratch folder]`
+
+`[Tool: Bash → appended exchange 47 to transcript.md]`
+
+I applied comments 11 and 12. The build has 0 warnings, and all 163 library tests pass.
+
+**One deviation you should know about.** `ExpressionEvaluator` keeps a regular constructor, not a primary one. With comment 12, the constructor creates a `Lazy<decimal>` bound to the instance method `Compute`, and C# doesn't let a field initializer refer to an instance method (error CS0236). The rule is the same one we agreed for `NestingScope`: a constructor that does work keeps its body. `ParserException` and `ClientException` use primary constructors as agreed. I noted this in comment 11 in [REVIEW.md](REVIEW.md). If you'd rather have a primary constructor there anyway, the alternative is to create the `Lazy` inside `Evaluate` on first use, which I think reads worse.
+
+**What else changed:**
+- `new ExpressionEvaluator(expression, logger).Evaluate()`. The result, or the `ClientException`, is cached, and the documentation now says the class is thread-safe.
+- New tests: a second call returns the cached value; after a failure it throws the same exception object and the error is logged only once; 16 threads get the same result; the logger is required.
+- [PLAN.md](PLAN.md) describes the new API. The README part of comment 12 comes with step 3.
+- A small mistake on the way: two tests passed `Evaluate` directly to `Assert.Throws` as a method group, which doesn't compile for a method that returns a value. I wrapped them in lambdas.
+
+**The reviewer** is running now in the background: a Fable 5.2 agent at effort "xhigh". It reviews the library and the tests read-only (no changes to the repo; experiments go in a scratch folder) and reports bugs with reproductions, code improvements, and tests to add. When it reports, I'll bring you its findings and record the ones you accept in [REVIEW.md](REVIEW.md), as usual.
+
+This is in the transcript as exchange 47.
+
+---
+
+# Exchange 48
+
+*(No user message: the reviewer agent started in exchange 47 finished and its report arrived.)*
+
+### Assistant
+`[Agent report (Fable 5.2, effort xhigh; 40 tool calls, about 20 minutes) → no high-severity bugs; 1 medium and 4 low bugs, each reproduced by running; 10 improvement proposals; 15 groups of tests to add; coverage 96.8% lines, 90.9% branches; 6 of 26 deliberate mutations survived the tests; repo not modified]`
+
+`[Tool: Bash → checked that the reviewer's proposed test file exists in the scratch folder, and that the repo is unchanged]`
+
+`[Tool: Bash → appended the findings R1-R16 to REVIEW.md with a recommendation for each, status "open"; appended exchange 48 to transcript.md]`
+
+The reviewer finished. Its verdict: **no high-severity bugs**. Grammar, precedence, signs, decimal limits, culture, `Lazy` caching and thread safety all behave as PLAN.md says. It found one medium bug, four low ones, and gaps in the tests. It didn't change the repo.
+
+I recorded everything in [REVIEW.md](REVIEW.md) as R1-R16, with my recommendation for each and status "open". Nothing is applied yet. The main points:
+
+**Bugs** (the reviewer reproduced each one by running it):
+- **R1 (medium):** if the logger throws (say, a locked log file in step 2), that exception escapes `Evaluate` instead of the `ClientException`, and gets cached. *Fix:* a small `Log` helper that ignores the logger's own failures.
+- **R2:** the limit of 200 nested levels doesn't prevent a stack overflow on a thread with a small stack (256 KB crashes at about 157 levels). The GUI thread survives about 1,040. *Fix:* also check `RuntimeHelpers.TryEnsureSufficientExecutionStack()` in `NestingScope`.
+- **R3:** `number += c` takes time that grows with the square of the number's length: 400,000 digits take 36 seconds. *Fix:* a `StringBuilder`. This changes the agreed `ref string` parameter.
+- **R4:** a number smaller than `decimal` can hold becomes 0 (`1/0.000…0001` with 29 decimal places gives "Division by zero"). *I suggest:* document it, don't add logic.
+- **R5:** in `2**3+1..2` the bad number is reported, not the earlier `**`, because the whole string is split into tokens first. *I suggest:* accept it and document it.
+
+**Improvements** (selected):
+- **R6:** a normal `dotnet build` doesn't check the `var` rule. Add `EnforceCodeStyleInBuild` in a `Directory.Build.props`.
+- **R7:** pin the logging package to 10.0.x. Version 11 adds a 208 KB DLL to the output, which counts against the 5 MB ZIP limit.
+- **R9:** the negative-zero block in `ResultFormatter` has no effect for `decimal`. Remove it and keep the test.
+- **R11:** documentation fixes. `ClientException.ToString` *does* include a stack trace, so the "reveals no details" wording is too strong. `NEXT-SESSION.md` is out of date. And REVIEW.md comment 12 still says "primary constructor", which was my mistake.
+- **R15:** this one challenges comment 3. Use our own text "Invalid number '1.2.3'" instead of .NET's "The input string '1.2.3' was not in a correct format", keeping .NET's exception as the inner exception for the log.
+
+**Tests (R16):** 15 groups of new tests, for example signs and parentheses side by side, exact error messages and positions, and failures on 32 threads. Together they catch the 6 deliberate code changes that slipped through the current tests. The reviewer's draft is in a temporary scratch file, so I'd write them into the test project when applying.
+
+I recommend fixing R1-R3, documenting R4-R5, and applying all the improvements and tests as recommended in REVIEW.md. R15 and R14 are where your opinion matters most. This is in the transcript as exchange 48.
+
+Should I apply R1-R16 as recommended in REVIEW.md, or do you want to go through them first?
+
+---
+
+# Exchange 49
+
+### User
+> R1 accepted, safe logger
+> R2 let's have depth 100 as max, it is anyway very deep. In fact, even 10 is enough, but if 100 will not cause stack overflow, let's have 100
+> R3 Yes, StringBuilder is right thing to use.
+> R4 Agree, let's just mention in README that we have precision settings and that division by a number which is rounded to 0 is Division by zero.
+> R5 Is 2**3 legal at all? I think this is a correct error, we don't want **. Like, 2++3 is legal because this is 2 plus positive 3. But **? Correct me if this is legal.
+> R6 Let's add to Directory.Build.props of course, but with Warning severity
+> R7 He is right of course, let's downgrade the logging package for uniformity
+> R9 OK, so for the decimal it cannot result in -0, let's remove
+> R11 ClientException.ToString of course includes the stack, but it starts from throw, i.e. from the exception handler. This is the info we can send to the client; NEXT-SESSION.md  will be updated when we switch to the new session; REVIEW. OK, ExpressionEvaluator has no primary ctor now after Lazy was added, change the wording please
+> R15 Whatever you choose, this is a very small problem indeed.
+> R16 new tests are a good thing
+>
+> You did not show other points. I think it would be right for me to learn them.
+
+### Assistant
+`[Tool: Bash → REVIEW.md: recorded the decision under each reviewer item R1-R16 (R8, R10, R12, R13, R14 and part of R11 still open); reworded comment 12's "Decided" (regular constructor, see comment 11); appended exchange 49 to transcript.md]`
+
+I've recorded your decisions under each item in [REVIEW.md](REVIEW.md), and fixed the wording of comment 12 (a regular constructor since the `Lazy` was added). No code changed yet.
+
+**R5: you're right, `2**3` is not legal, and it is reported as an error.** After `*`, the grammar allows only a sign (`+` or `-`), a number or `(`. `+` and `-` can be signs, so `2++3` (2 plus +3) and `2*-3` are legal, but `*` can never be a sign. The reviewer didn't say `2**3` is legal. Its point was only about *which* error is reported when an expression has two: in `2**3+1..2` both the `**` and the `1..2` are errors, and we report the later one, `1..2`, because the whole string is split into tokens before parsing begins. Since you accept that, it stays as is and a test pins it.
+
+**R2: 100 is safe.** The reviewer measured about 157 levels before a crash on a 256 KB stack in Debug, about 690 on a normal 1 MB thread, and about 1,040 on the main thread. One question left: should we also keep the `TryEnsureSufficientExecutionStack()` check? With 100 it's only a guard for unusual threads with very small stacks (128 KB or less). It costs one line. I'd keep it, but with 100 it's not needed for this app.
+
+**R15:** I'll use "Invalid number '1.2.3' at position 1." and keep .NET's `FormatException` inside ours, so the log still shows .NET's message.
+
+**The points I didn't show you**, with what each one means:
+
+- **R8: unreachable branches in `Describe`.** `Describe` turns a token kind into text for "Unexpected ...". It's only called after a complete expression has been parsed, when the next token isn't the end. At that point the next token can only be a number, `(` or `)`: an operator would have been taken by the loops in `ParseExpression` and `ParseTerm`. So the branches for `+ - * /` can never run, and the coverage report shows them as never executed. *Suggestion:* keep the three possible kinds and let the default throw, so the code says what can really happen.
+
+- **R10: `NestingScope` adds 1 before it checks.** When the limit is exceeded, the constructor throws *after* increasing the depth. Since the constructor didn't finish, `using` never calls `Dispose`, so the depth stays 1 too high. Today that's harmless, because `Compute` runs only once and is abandoned on error. But it goes against "correct by design", which was the point of comment 10. *Suggestion:* check whether the next level would exceed the limit first, then increase.
+
+- **R11, the other documentation points:**
+  - `ClientException.Position` should say it can equal the expression's length (the error is at the end) and is 0 for an empty expression. Step 2's GUI may use it to highlight a character, and `expression[Position]` would then be out of range.
+  - `Evaluate` says "the exact result", but `1/3*3` gives 0.9999999999999999999999999999, so "the unrounded `decimal` result" is more accurate.
+  - `ParserException.Message`, which goes to the log, says "Expected ')' at position 3." where the user sees "at the end of the expression", and "The expression is empty at position 1." *Suggestion:* accept it, since it's only the log and the position is still correct.
+  - The `MaxNesting` comment should mention the stack check, if we keep it.
+  - PLAN.md has one 148-character line, and says "a number too long to read" where it means "too large": a long *fraction* is rounded, not rejected.
+
+- **R12: quote the expression in the log.** For an empty expression the log reads "The expression  could not be evaluated.", with a double space and nothing visible. With `'{Expression}'` in the template it reads "The expression '' could not be evaluated.", which makes the empty case clear.
+
+- **R13: unused `using Calculator.Core;`** in six test files. After those tests switched to the `Evaluate` helper in `TestHelpers`, they no longer use any type from that namespace directly. The IDE shows them grayed out (IDE0005). *Suggestion:* remove them.
+
+- **R14: two small leftovers in `ExpressionEvaluator`.**
+  - `var expression = _expression;` at the start of `Compute` only makes a local copy of a field. That's left over from when `expression` was a parameter. Use `_expression` directly.
+  - `_tokens = []` creates an empty list that's always replaced before it's used. The reviewer suggests `= null!`. *I'd keep `[]`*: it costs one empty list per expression and avoids the `!` operator, which tells the compiler "trust me, this isn't null".
+
+This is in the transcript as exchange 49.
+
+Should I apply R8, R10, R11, R12 and R13 as suggested, keep `[]` in R14 and drop the local copy, keep the stack check in R2, and then apply everything?
+
+---
+
+# Exchange 50
+
+### User
+> Yes, apply all
+
+### Assistant
+`[Tool: Bash → read the reviewer's proposed test file in the scratch folder]`
+
+`[Tool: Bash → ExpressionEvaluator.cs: MaxNesting 100 with a comment on measured stack use; a safe Log helper (logger exceptions ignored), quoted '{Expression}' in both log messages; _expression used directly; Describe reduced to number, '(' and ')' with a throwing default; NestingScope checks the limit and RuntimeHelpers.TryEnsureSufficientExecutionStack() before incrementing; Evaluate docs say "unrounded decimal result". ClientException.cs docs: no internal types or messages, trace starts at the handler, Position can equal the length or be 0. ResultFormatter.cs: negative-zero block removed. Tokenizer.cs: StringBuilder, FlushNumber without ref, "Invalid number '...'"]`
+
+`[Tool: Bash → wrote Directory.Build.props with EnforceCodeStyleInBuild; listed the locally cached versions of the logging package]`
+
+`[Tool: Bash → dotnet package search → the latest 10.0.x is 10.0.16; dotnet add package Microsoft.Extensions.Logging.Abstractions --version 10.0.16]`
+
+`[Tool: Bash → removed the unused using in six test files; NumberTests updated for "Invalid number"; FakeLogger also keeps the formatted message; added ThrowingLogger to TestHelpers.cs]`
+
+`[Tool: Bash → added the reviewer's proposed tests to the matching test classes (SyntaxErrorTests, OverflowTests, DivisionByZeroTests, ResultFormatterTests, ErrorHandlingTests), adapted to MaxNesting 100, the new number message and the logger fix; plus a test that deep nesting on a 64 KB thread is an error, not a crash]`
+
+`[Tool: Bash → dotnet build calculator.slnx → 0 warnings, 0 errors; dotnet test → 210 passed, 0 failed (plus the 1 GUI template test)]`
+
+`[Tool: Bash → put an explicit type in Tokenizer.cs temporarily: a plain build now reports IDE0007; restored the file. The test output folder now has only Microsoft.Extensions.Logging.Abstractions.dll, no DiagnosticSource.dll]`
+
+`[Tool: Bash → PLAN.md: number message, "too large to read", ClientException wording, which error is reported, nesting limit, decimal digits and values too small; REVIEW.md: decisions for R8, R10, R12-R14 and the rest of R11, all items marked applied]`
+
+`[Tool: Bash → appended exchange 50 to transcript.md]`
+
+I applied all the reviewer items R1–R16. The build has 0 warnings, and all 210 library tests pass (163 before, plus 47 new). Nothing is committed.
+
+**Library**
+- **R1:** both log calls go through a private `Log` helper that ignores the logger's own exceptions. A test with a logger that always throws gets the normal `ClientException`.
+- **R2:** `MaxNesting` is now 100. `NestingScope` also checks the free stack, with its own message: "The expression is nested too deeply". A new test runs 100 levels on a thread with a tiny 64 KB stack and gets an error, not a crash.
+- **R3, R15:** the tokenizer collects digits in a `StringBuilder` (no `ref` parameter anymore) and reports "Invalid number '1.2.3' at position 1.", with .NET's `FormatException` kept inside for the log.
+- **R8, R9, R10, R12, R14:** `Describe` handles only the three kinds that can occur. The negative-zero block is gone. `NestingScope` checks before it increments. The log reads "The expression '2+*3' could not be evaluated." `Compute` uses `_expression` directly.
+- **R11:** the documentation for `ClientException` and `Evaluate` is corrected, and the `MaxNesting` comment explains the stack measurements.
+
+**Build**
+- **R6:** a [Directory.Build.props](Directory.Build.props) turns on `EnforceCodeStyleInBuild` for every project. I checked it: an explicit type now gives an IDE0007 *warning* in a plain `dotnet build`.
+- **R7:** the logging package is pinned to 10.0.16, the newest 10.0.x. The extra `DiagnosticSource.dll` is no longer in the output.
+
+**Tests (R13, R16)**
+- I spread the reviewer's tests over the matching test classes rather than adding one "ProposedTests" class. I adapted them to the limit of 100, the new number message and the logger fix.
+- The unused `using` lines are removed.
+- `FakeLogger` now also keeps the log text, so a test can check that the log names the expression.
+
+**Docs:** [PLAN.md](PLAN.md) now covers the new number message, which error wins when there are two, the nesting limit and stack check, and values too small for `decimal`. The README explanation for R4 comes in step 3. [REVIEW.md](REVIEW.md) has every decision, and all items are marked applied.
+
+This is in the transcript as exchange 50.
+
+Should I commit and push step 1 now, or do you want to review the changes first?

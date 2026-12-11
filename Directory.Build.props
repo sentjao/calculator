@@ -1,0 +1,6 @@
+<Project>
+  <PropertyGroup>
+    <!-- Apply the .editorconfig style rules (such as preferring 'var') in every build, not only in the IDE. -->
+    <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
+  </PropertyGroup>
+</Project>
