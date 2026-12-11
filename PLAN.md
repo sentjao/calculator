@@ -12,7 +12,7 @@ built with an AI assistant (Claude Code). A shared library with a WPF desktop cl
   fixes if needed → commit and push.
 - A step is done when the build has 0 warnings, all tests pass, the developer has
   reviewed it, and it's pushed to `main` (one commit per step, no branches).
-- Every exchange is recorded word for word in `transcript.md`, committed with each step.
+- Every exchange is recorded word for word in `transcript.txt`, committed with each step.
 
 ## Structure
 | Project | Output | Target | Purpose |
@@ -162,5 +162,5 @@ Windows only.
 ## Deliverables (one ZIP, ≤ 5MB)
 - Source code and tests
 - Binaries, including the test DLLs
-- `README.md`, `PLAN.md`, `transcript.md`
+- `README.md`, `PLAN.md`, `transcript.txt`
 - Questionnaire PDF (filled in by the developer)

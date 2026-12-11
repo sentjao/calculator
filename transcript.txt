@@ -2859,3 +2859,219 @@ What's still to do:
 This is in the transcript as exchange 72.
 
 Should I commit and push step 2 now, and then start on the README?
+
+---
+
+# Exchange 73
+
+### User
+> Yes, commit and push first of all.
+> Then let's prepare the README
+> Than create the package
+> Clean the solution
+> Create ZIP
+> The questionnaire has been filled, find it in Downloads under the name שאלון מועמד - שלמה קרול.pdf
+
+### Assistant
+`[Tool: Bash → git add everything except NEXT-SESSION.md; git commit → 72d958f "Add the WPF client and its tests (step 2)"; git push → main is up to date with origin]`
+
+`[Tool: Bash → found the questionnaire in Downloads (323 KB); the commit dates; 72 exchanges so far; where the transcript mentions the Fable reviewer]`
+
+`[Tool: Bash → the first line of every prompt in the transcript, for the "How AI was used" section; test counts per file; .gitignore]`
+
+`[Tool: Write README.md → what's in the package, requirements, how to run and test (source and built), using the calculator, how the library and the app work, the numbers and limits, the tests, how AI was used]`
+
+`[Tool: Bash → docs/calculator.jpg (the screenshot from the manual check in exchange 68); dotnet publish of the app (Release, framework-dependent) into dist/app → 0 warnings, 1.1 MB; the two test projects built into dist/tests/<project> → 6.5 MB and 5.6 MB]`
+
+`[Tool: Bash → the test output is mostly the test platform and its translations in 13 languages]`
+
+`[Tool: Bash → rebuilt both test projects into one shared folder, dist/tests, English only (SatelliteResourceLanguages=en) → 5.1 MB; all of dist/ zips to 2.7 MB]`
+
+`[Tool: Bash → dotnet test on the shipped test DLLs → 213 and 65 passed]`
+
+`[Tool: Bash → README: test paths for the shared folder, the screenshot in the table; started dist/app/calculator-gui.exe: it runs and logs "The calculator started."; stopped it and deleted that log]`
+
+`[Tool: Bash → dotnet clean (Debug and Release); deleted every bin and obj folder; .gitignore: dist/ and *.zip]`
+
+`[Tool: Bash → a script in the scratch folder builds calculator.zip: the files tracked in git, README.md, docs/, dist/ and the questionnaire, all under one calculator/ folder → 3.18 MB, 104 files, archive test ok]`
+
+`[Tool: PowerShell → Expand-Archive into the scratch folder: the PDF's Hebrew name is intact, 104 files]`
+
+`[Tool: Bash → dotnet test on the solution extracted from the ZIP → 213 and 65 passed; deleted the extracted copy]`
+
+`[Tool: Bash → appended exchange 73 to transcript.md, then rebuilt calculator.zip so that it contains this exchange]`
+
+Everything on your list is done. The ZIP is ready: [calculator.zip](calculator.zip), 3.2 MB.
+
+**1. Commit and push.** Step 2 is on GitHub as `72d958f`, "Add the WPF client and its tests (step 2)".
+
+**2. README.** [README.md](README.md) covers what's in the package, the requirements, how to run and test (from source and from the built files), how to use the calculator, how the library and the app work, the numbers and their limits (including dividing by a number too small for `decimal`), the tests, and a section on how AI was used: the tool and models, the roles, the process step by step, the code reviews, the independent reviewer, and how the AI's output was checked. It shows the screenshot from my manual check, now saved in `docs/`.
+
+**3. The package,** in `dist/`:
+- `dist/app`: the app, published in Release, framework-dependent (it needs the .NET 10 Desktop Runtime). I started it from there: it runs and logs.
+- `dist/tests`: both test projects in **one** folder. Separately they were 12 MB, mostly the test platform with its translations into 13 languages. Sharing the folder and keeping English only brings it down to 5.1 MB, which zips to about 2.5 MB. Both run from there with `dotnet test dist\tests\calculator-tests.dll` and `dotnet test dist\tests\calculator-gui-tests.dll`: 213 and 65 passed.
+
+**4. Clean.** `dotnet clean` for Debug and Release, and every `bin` and `obj` folder deleted. A build recreates them. `dist/` and `*.zip` are now in `.gitignore`.
+
+**5. The ZIP.** One folder, `calculator/`, with:
+- the sources and tests, the solution, `Directory.Build.props`, `.editorconfig` and `.gitignore`;
+- `README.md`, `PLAN.md`, `REVIEW.md` and `transcript.md` (up to and including this exchange);
+- `docs/` and `dist/`;
+- `שאלון מועמד - שלמה קרול.pdf`.
+
+`NEXT-SESSION.md` is left out. I checked the ZIP the way the examiner would use it: unpacked, the PDF keeps its Hebrew name, and the extracted solution builds with all 278 tests passing.
+
+**Still open:**
+- `README.md`, `docs/` and the `.gitignore` change are **not committed** yet: they're waiting for your review. If you change anything, I'll rebuild the ZIP.
+- Any exchange after this one won't be in the ZIP's transcript unless I rebuild it. The script is ready, so it takes a few seconds.
+- Sending is yours: the email to aiem@hackeru.co.il with `calculator.zip` and, next to it, the questionnaire PDF.
+
+This is in the transcript as exchange 73.
+
+Will you review the README first, or should I commit and push it with the `.gitignore` change now?
+
+---
+
+# Exchange 74
+
+### User
+> I'll review first
+
+### Assistant
+`[Tool: Bash → appended exchange 74 to transcript.md]`
+
+Sure. As before, I'll record your comments in REVIEW.md and apply them in one batch when you say the review is done. After that, I'll rebuild the ZIP so it has the final README and the transcript up to that point, and commit and push once you say so.
+
+This is in the transcript as exchange 74.
+
+---
+
+# Exchange 75
+
+### User
+> BTW, transcript should be a txt file, we maintained MD, we need to convert now, do we?
+
+### Assistant
+`[Tool: Bash → listed the files that mention transcript.md: README.md, PLAN.md, NEXT-SESSION.md, and the transcript itself]`
+
+`[Tool: Bash → appended exchange 75 to transcript.md]`
+
+No conversion of the content is needed. The page asks for "a single text file", and Markdown *is* plain text: our transcript opens in Notepad exactly as it is, with no special formatting to strip. The marks it uses (`#` for headings, `>` for the quoted prompts, backticks for code) read naturally as text, and on GitHub they also render nicely.
+
+What's left is only the **file extension**, and there are two ways to look at it:
+- **Keep `transcript.md`.** It's a text file by content, and it renders well on GitHub and in IDEs.
+- **Rename it to `transcript.txt`** (my recommendation). The content stays exactly the same; only the name changes, with `git mv`, so the history is kept. It matches the page's wording literally, so an examiner checking the list has nothing to wonder about. The cost is small: the mentions in README.md, PLAN.md and NEXT-SESSION.md change to the new name, and the ZIP is rebuilt. The older exchanges inside the transcript that say `transcript.md` stay word for word, since they record what was said then; this exchange explains the rename.
+
+This is in the transcript as exchange 75.
+
+Should I rename it to `transcript.txt`, or keep `transcript.md`?
+
+---
+
+# Exchange 76
+
+### User
+> Hold on, we'll rename in the very end. I see there's no real markdown there so no conversion, just renaming.
+
+### Assistant
+`[Tool: Bash → added to the assistant's project memory: rename transcript.md to transcript.txt at the very end, with git mv, and update the mentions in README.md, PLAN.md and NEXT-SESSION.md]`
+
+`[Tool: Bash → appended exchange 76 to transcript.md]`
+
+Agreed: the content stays as it is, and the rename is the very last step before the final ZIP. I noted it in my project memory, so it won't be forgotten even if we continue in a new session.
+
+Waiting for your README review.
+
+This is in the transcript as exchange 76.
+
+---
+
+# Exchange 77
+
+### User
+> I see again this: 'System.Windows.Application.ThemeMode()' is for evaluation purposes only and is subject to change or removal in future updates. Suppress this diagnostic to proceed.
+
+### Assistant
+`[Tool: Bash → dotnet build of the solution from clean → 0 warnings, 0 errors, no WPF0001; ThemeMode appears only in App.xaml and in the compiled BAML, not in any generated C# file]`
+
+`[Tool: Bash → experiment: App.xaml without ThemeMode, merging WPF's Fluent theme dictionary instead (pack://application:,,,/PresentationFramework.Fluent;component/Themes/Fluent.xaml); removed the NoWarn from the project file → build: 0 warnings, 0 errors; started the app]`
+
+`[Tool: computer-use app_screenshot → the window looks the same as with ThemeMode: rounded Fluent buttons, the accent '=' key, ')' grayed out]`
+
+`[Tool: Bash → the app was already closed; restored the committed App.xaml and calculator-gui.csproj with git checkout, so the experiment left nothing behind]`
+
+`[Tool: Bash → appended exchange 77 to transcript.md]`
+
+The `NoWarn` from comment 14 doesn't reach where you see it. The command-line build doesn't report WPF0001 at all, even from a clean tree: `ThemeMode` set in XAML ends up only in the compiled XAML, never in C# code the compiler checks. So the message comes from Rider's own analysis of `App.xaml`, which ignores the project's `NoWarn`.
+
+Rather than hunting for the matching Rider switch, there's a cleaner fix that removes the cause: **don't use the experimental API at all.** `ThemeMode` is only a shortcut. The Fluent theme itself is an ordinary resource dictionary shipped with WPF, and merging it is the documented, non-experimental way to apply it:
+
+```xml
+<Application.Resources>
+    <ResourceDictionary>
+        <ResourceDictionary.MergedDictionaries>
+            <ResourceDictionary Source="pack://application:,,,/PresentationFramework.Fluent;component/Themes/Fluent.xaml" />
+        </ResourceDictionary.MergedDictionaries>
+    </ResourceDictionary>
+</Application.Resources>
+```
+
+I tried it: the build is clean without any suppression, and the window looks the same, as far as I can tell from a screenshot. Then I restored the committed files, so nothing has changed yet.
+
+If you agree, this becomes review comment 18:
+- `App.xaml` merges `Fluent.xaml` instead of setting `ThemeMode`;
+- the `NoWarn` for WPF0001 and its comment are removed from the project file;
+- the README and PLAN.md lines about the experimental API are updated;
+- comment 14 is marked as replaced.
+
+One thing I couldn't check without changing your Windows settings: whether `Fluent.xaml` follows dark mode the way `ThemeMode="System"` does. As far as I know it does (WPF also ships `Fluent.Light.xaml` and `Fluent.Dark.xaml` for a fixed theme). If you use dark mode, you'll see it in your manual test.
+
+This is in the transcript as exchange 77.
+
+Should I replace `ThemeMode` with the merged `Fluent.xaml` dictionary as comment 18?
+
+---
+
+# Exchange 78
+
+### User
+> OK it disappeared now. Let's now publish, then clean, then create a ZIP.
+
+### Assistant
+`[Tool: Bash → started: delete dist, dotnet publish the app into dist/app, build both test projects into dist/tests, run the shipped test DLLs. The user stopped this command while it was running.]`
+
+*(No reply: the user interrupted and sent the next message.)*
+
+---
+
+# Exchange 79
+
+### User
+> It's time to rename transcript.md to transcript.txt so that the ZIP would contain TXT file.
+
+### Assistant
+`[Tool: Bash → checked what the stopped command left: dist/ partly rebuilt; only dotnet build-server processes running]`
+
+`[Tool: Bash → git mv transcript.md transcript.txt; the mentions in README.md, PLAN.md and NEXT-SESSION.md changed to transcript.txt; the assistant's project memory updated to the new name]`
+
+`[Tool: Bash → deleted dist; dotnet publish of the app (Release) into dist/app; both test projects built into dist/tests, English only → 0 warnings, 0 errors; dotnet test on the shipped DLLs → 213 and 65 passed; dist/app 1.1 MB, dist/tests 5.1 MB]`
+
+`[Tool: Bash → dotnet clean (Debug and Release); deleted every bin and obj folder]`
+
+`[Tool: Bash → appended exchanges 78 and 79 to transcript.txt; built calculator.zip with the script from exchange 73]`
+
+The transcript is now `transcript.txt`, and the ZIP is rebuilt: [calculator.zip](calculator.zip), 3.2 MB.
+
+**Rename.** I renamed the file with `git mv`, so Git keeps its history, and updated the mentions in README.md, PLAN.md and NEXT-SESSION.md. The content is unchanged, and the older exchanges that say `transcript.md` stay word for word. This exchange records the rename.
+
+**Publish.** Your interruption stopped my first attempt halfway, so I started `dist/` over: the app (Release) in `dist/app` and both test projects in `dist/tests`. The build has 0 warnings, and the shipped test DLLs pass: 213 and 65.
+
+**Clean.** I ran `dotnet clean` for Debug and Release and deleted all `bin` and `obj` folders.
+
+**ZIP.** One `calculator/` folder with the sources and tests, `README.md`, `PLAN.md`, `REVIEW.md`, `transcript.txt` (up to and including this exchange), `docs/`, `dist/` and the questionnaire PDF.
+
+**Not committed yet:** the rename, `README.md`, `docs/`, and the changes to `.gitignore` and PLAN.md. If you commit and push now, GitHub matches the ZIP. One catch: that commit exchange itself would then not be in the ZIP's transcript unless I rebuild the ZIP after it.
+
+This is in the transcript as exchange 79.
+
+Should I commit and push these changes, and then rebuild the ZIP once more so its transcript includes that last exchange?
