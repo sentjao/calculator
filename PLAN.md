@@ -151,7 +151,8 @@ Windows only.
    Tests: ViewModel behavior.
 3. **README:** what was built; how to build, run and test; how AI was used.
 4. **Package:** framework-dependent `dotnet publish` into `dist/`; build the ZIP and check
-   it's under 5MB.
+   it's under 5MB. Gmail refuses attachments with `.exe` or `.dll` files inside, so the
+   binaries are a separate ZIP on Google Drive, linked from the README.
 
 ## Changes during planning
 - **Console client dropped.** A console app takes free text and would have to cope with any
@@ -161,6 +162,6 @@ Windows only.
 
 ## Deliverables (one ZIP, ≤ 5MB)
 - Source code and tests
-- Binaries, including the test DLLs
+- Binaries, including the test DLLs: a separate download on Google Drive (see the README)
 - `README.md`, `PLAN.md`, `transcript.txt`
 - Questionnaire PDF (filled in by the developer)

@@ -3075,3 +3075,95 @@ The transcript is now `transcript.txt`, and the ZIP is rebuilt: [calculator.zip]
 This is in the transcript as exchange 79.
 
 Should I commit and push these changes, and then rebuild the ZIP once more so its transcript includes that last exchange?
+
+---
+
+# Exchange 80
+
+### User
+> Yes, commit and push
+
+### Assistant
+`[Tool: Bash → git add everything except NEXT-SESSION.md; git commit → 157720a "Add the README and package the submission (steps 3 and 4)": README.md, docs/calculator.jpg, .gitignore, PLAN.md, and transcript.md renamed to transcript.txt (Git recognized the rename); git push → main is up to date with origin]`
+
+`[Tool: Bash → appended exchange 80 to transcript.txt; rebuilt calculator.zip with the script]`
+
+It's committed and pushed: `157720a`, "Add the README and package the submission (steps 3 and 4)", on `main` at https://github.com/sentjao/calculator. Git recorded `transcript.md` → `transcript.txt` as a rename, so the file's history is kept.
+
+I rebuilt [calculator.zip](calculator.zip) (3.2 MB), so its transcript now ends with this exchange.
+
+The only differences between the ZIP and GitHub:
+- this exchange 80 is in the ZIP's transcript but not committed, since it was written after the commit;
+- the questionnaire PDF and `dist/` are only in the ZIP, by design.
+
+All that's left is the email: to aiem@hackeru.co.il, with `calculator.zip` and the questionnaire PDF attached next to it.
+
+This is in the transcript as exchange 80.
+
+---
+
+# Exchange 81
+
+### User
+> GMAIL blocked my ZIP. What can I do?
+
+### Assistant
+`[Tool: Bash → counted the file types in calculator.zip: 41 .dll, 3 .exe, 25 .cs, 9 .json, 6 .pdb and the rest documents]`
+
+`[Tool: Bash → appended exchange 81 to transcript.txt]`
+
+That's Gmail's rule against executables, and our ZIP is full of them. Gmail rejects any attachment that contains `.exe` or `.dll` files, **even inside a ZIP**, and ours has 3 `.exe` and 41 `.dll` files, all in `dist/`. Gmail also blocks password-protected archives, because it can't scan them, so encrypting the ZIP won't help.
+
+The options:
+
+1. **Send without the binaries (recommended).** The exam page asks for the code, the tests, run instructions, the README and the transcript. It doesn't ask for binaries: that was our own addition in PLAN.md. Without `dist/`, the ZIP holds only text files, the screenshot and the PDF, and comes down to roughly 0.5 MB, so Gmail accepts it. The examiner builds and runs it with the commands in the README (`dotnet run`, `dotnet test`); I already checked that the unpacked solution builds and passes all 278 tests. This needs small updates: the README loses the "built app" and "built test DLLs" parts, PLAN.md's list of deliverables changes, and the ZIP script leaves `dist/` out.
+2. **Binaries through a link.** Same as option 1, plus the full package with binaries uploaded somewhere the examiner can download it: your Google Drive, or a release on the GitHub repo. The README or the email would point to it. The drawback is that the exam says "a single ZIP" in the email, so the link is only an extra.
+3. **Renaming the binaries** (for example `.dll` → `.dl_`) to get past the filter. I advise against it: the examiner would have to rename them back, and it looks like dodging a security check.
+4. **Another email provider.** Outlook.com and others have similar rules, and the receiving server may block the same files anyway.
+
+My recommendation: option 1. It's what the exam asks for, and the README already explains how to build and run from source. Option 2 can be added on top if you want the examiner to have ready-made binaries.
+
+This is in the transcript as exchange 81.
+
+Should I remove the binaries from the ZIP and update the README and PLAN.md to match (option 1)?
+
+---
+
+# Exchange 82
+
+### User
+> Option 2 please. Let's remove the binaries, upload them to Google Drive, make them sharable, create ZIP with no binaries.
+
+### Assistant
+`[Tool: ToolSearch → loaded the Google Drive tools: create_file, share_file, get_file_metadata, get_file_permissions]`
+
+`[Tool: Bash → packed dist/ into calculator-binaries.zip (app/ and tests/, 63 files, 2,789,172 bytes); archive test ok; computed its SHA-256 for the upload]`
+
+`[Tool: Google Drive create_file → uploaded calculator-binaries.zip to the user's My Drive as a plain ZIP (no conversion); size 2,789,172 bytes, the same as the local file]`
+
+`[Tool: Google Drive share_file → anyone with the link, reader; get_file_permissions → "anyone with the link: reader" and the owner]`
+
+`[Tool: Bash → README: the dist/ rows replaced by a note on why the binaries are a separate download, the Drive link and what's in that ZIP; "Run it" and "Test it" point to the unpacked download; PLAN.md: step 4 and the deliverables mention the separate download]`
+
+`[Tool: Bash → the ZIP script no longer adds dist/ (the first attempt with sed failed on a pattern with slashes, so I edited the script with Python instead)]`
+
+`[Tool: Bash → appended exchange 82 to transcript.txt; built calculator.zip and checked that it contains no .exe or .dll]`
+
+The binaries are on Google Drive, and the new ZIP has none.
+
+**Google Drive.** [calculator-binaries.zip](https://drive.google.com/file/d/1bE4oT0-8HQbK_2pWsymFCImOhK_n9Fke/view?usp=drivesdk) is in your My Drive: 2.8 MB, with the built app in `app/` and the test DLLs in `tests/`, uploaded as a plain ZIP. It's shared as "anyone with the link can view", and I checked the permissions afterwards. Anyone with the link can download it without signing in.
+
+**The ZIP for the email.** [calculator.zip](calculator.zip) no longer has `dist/`. It contains the sources and tests, the solution files, `README.md`, `PLAN.md`, `REVIEW.md`, `transcript.txt`, `docs/` and the questionnaire PDF. I checked that it has no `.exe` or `.dll` inside, so Gmail should accept it.
+
+**README and PLAN.md.**
+- The README explains that Gmail refuses executables, links to the Drive file, and lists what's in it.
+- "Run it" and "Test it" now show how to use the downloaded binaries; the "from source" commands are unchanged.
+- PLAN.md's step 4 and its list of deliverables mention the separate download.
+
+**Not committed:** the README and PLAN.md changes. Note that the repository is public, so committing them puts the Drive link on GitHub too. The link only opens the binaries ZIP, nothing else in your Drive.
+
+In the email to aiem@hackeru.co.il, it's worth adding a line such as "The built binaries are in the README's Google Drive link; Gmail doesn't allow them as an attachment." Then attach `calculator.zip` and the questionnaire PDF.
+
+This is in the transcript as exchange 82.
+
+Should I commit and push the README and PLAN.md changes, and then rebuild the ZIP so its transcript includes that step?

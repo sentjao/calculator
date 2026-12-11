@@ -17,8 +17,6 @@ class library that does the calculation and a WPF window that uses it.
 | `src/calculator-gui/` | The WPF app (`calculator-gui.exe`) |
 | `tests/calculator-tests/` | 213 tests for the library (xUnit) |
 | `tests/calculator-gui-tests/` | 65 tests for the app's ViewModel (xUnit) |
-| `dist/app/` | The built app, ready to run |
-| `dist/tests/` | The built test DLLs with what they need to run (both test projects share one folder) |
 | `calculator.slnx` | The solution |
 | `README.md` | This file |
 | `PLAN.md` | The design and the decisions, written before and during the work |
@@ -26,6 +24,16 @@ class library that does the calculation and a WPF window that uses it.
 | `docs/calculator.jpg` | The screenshot above |
 | `transcript.txt` | The full conversation with the AI, word for word, from the first message to the end |
 | `שאלון מועמד - שלמה קרול.pdf` | The candidate questionnaire |
+
+**The binaries are a separate download.** Gmail refuses any attachment with `.exe` or `.dll`
+files inside, even in a ZIP, so the built app and test DLLs are not in this package. They are
+in [calculator-binaries.zip](https://drive.google.com/file/d/1bE4oT0-8HQbK_2pWsymFCImOhK_n9Fke/view?usp=drivesdk) on Google Drive (2.8 MB, anyone with the link can download
+it):
+
+| Path in that ZIP | What it is |
+|---|---|
+| `app/` | The built app, ready to run |
+| `tests/` | The built test DLLs with what they need to run (both test projects share one folder) |
 
 ## Requirements
 
@@ -35,16 +43,17 @@ class library that does the calculation and a WPF window that uses it.
 
 ## Run it
 
-The built app, without building anything:
-
-```powershell
-dist\app\calculator-gui.exe
-```
-
 From source:
 
 ```powershell
 dotnet run --project src\calculator-gui
+```
+
+Or the built app, without building anything: download and unpack
+[calculator-binaries.zip](https://drive.google.com/file/d/1bE4oT0-8HQbK_2pWsymFCImOhK_n9Fke/view?usp=drivesdk), then run
+
+```powershell
+calculator-binaries\app\calculator-gui.exe
 ```
 
 ## Test it
@@ -55,11 +64,11 @@ From source, all 278 tests:
 dotnet test calculator.slnx
 ```
 
-The built test DLLs:
+The built test DLLs, from the unpacked `calculator-binaries.zip`:
 
 ```powershell
-dotnet test dist\tests\calculator-tests.dll
-dotnet test dist\tests\calculator-gui-tests.dll
+dotnet test calculator-binaries\tests\calculator-tests.dll
+dotnet test calculator-binaries\tests\calculator-gui-tests.dll
 ```
 
 ## Using the calculator
